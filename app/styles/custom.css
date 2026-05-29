@@ -1,0 +1,26 @@
+/* UniQ RAG — Custom Styles */
+
+/* Chat bubbles */
+.stChatMessage {
+    border-radius: 12px;
+    margin-bottom: 0.5rem;
+}
+
+/* Warning box for refusals */
+.stAlert {
+    border-left: 4px solid #f0ad4e;
+}
+
+/* Source expander */
+.streamlit-expanderHeader {
+    font-weight: 600;
+}
+
+/* Sidebar history buttons */
+.stSidebar .stButton button {
+    text-align: left;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

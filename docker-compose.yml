@@ -1,0 +1,49 @@
+services:
+
+  # ── Ollama — local LLM server ────────────────────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    container_name: uniqna_ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama   # models persist across rebuilds
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12   # allow ~2 min for first cold start
+
+  # ── RAG app — Streamlit UI + backend ────────────────────────────────────
+  rag-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: uniqna_app
+    depends_on:
+      ollama:
+        condition: service_healthy
+    ports:
+      - "8501:8501"
+    env_file:
+      - .env
+    environment:
+      # Override so the app talks to the ollama service, not localhost
+      - OLLAMA_HOST=http://ollama:11434
+    volumes:
+      - chroma_data:/app/data/chroma_db
+      - bm25_data:/app/data/bm25_index
+      - ./data/documents:/app/data/documents:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8501/_stcore/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  chroma_data:
+  bm25_data:
+  ollama_models:

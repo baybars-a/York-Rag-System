@@ -1,0 +1,39 @@
+# Core
+python-dotenv>=1.0.0
+pydantic>=2.0.0
+pydantic-settings>=2.0.0
+
+# LangChain (core only — no OpenAI plugin needed)
+langchain>=0.2.0
+langchain-community>=0.2.0
+langchain-core>=0.2.0
+
+# Vector store
+chromadb>=0.5.0
+
+# OpenAI-compatible client (used to talk to Ollama's /v1 endpoint — free)
+openai>=1.0.0
+
+# PDF processing
+pypdf>=4.0.0
+
+# BM25
+rank-bm25>=0.2.2
+
+# Local embeddings + cross-encoder reranker (both use SentenceTransformers)
+sentence-transformers>=3.0.0
+torch>=2.0.0
+
+# Tokenization
+tiktoken>=0.7.0
+
+# Streamlit UI
+streamlit>=1.36.0
+
+# Testing
+pytest>=8.0.0
+pytest-mock>=3.12.0
+
+# Evaluation (optional — install separately if needed)
+# ragas>=0.1.13
+# datasets>=2.0.0
