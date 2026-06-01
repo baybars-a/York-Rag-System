@@ -12,7 +12,9 @@ from src.config.settings import settings
 from src.utils.logger import get_logger
 
 logger = get_logger(__name__)
-_client = OpenAI(api_key=settings.openai_api_key)
+
+# Uses Ollama's OpenAI-compatible endpoint — no API key required
+_client = OpenAI(base_url=f"{settings.ollama_host}/v1", api_key="ollama")
 
 _GEN_PROMPT = """\
 You are creating evaluation questions for a university policy RAG system.
@@ -23,12 +25,30 @@ Include a mix of:
 - Multi-hop ("If a student fails X and also has Y, what happens?")
 - Adversarial (questions slightly outside the text but related)
 
-Return a JSON array: [{{"question": "...", "ground_truth": "..."}}, ...]
+Respond with ONLY a valid JSON array, no explanation. Example format:
+[{{"question": "...", "ground_truth": "..."}}, {{"question": "...", "ground_truth": "..."}}]
 
 EXCERPT:
 {excerpt}
 
-JSON:"""
+JSON array:"""
+
+
+def _parse_json_pairs(content: str) -> List[Dict[str, str]]:
+    """Robustly parse JSON from model output that may contain extra text."""
+    content = content.strip()
+    # Find the first [ and last ] to isolate the array
+    start = content.find("[")
+    end = content.rfind("]")
+    if start == -1 or end == -1:
+        return []
+    try:
+        parsed = json.loads(content[start : end + 1])
+        if isinstance(parsed, list):
+            return [p for p in parsed if isinstance(p, dict) and "question" in p]
+    except json.JSONDecodeError:
+        pass
+    return []
 
 
 def generate_qa_pairs(
@@ -50,27 +70,19 @@ def generate_qa_pairs(
                 ],
                 temperature=0.7,
                 max_tokens=600,
-                response_format={"type": "json_object"},
             )
-            content = resp.choices[0].message.content
-            parsed = json.loads(content)
-            # Handle both {"pairs": [...]} and [...]
-            if isinstance(parsed, list):
-                pairs.extend(parsed)
-            elif isinstance(parsed, dict):
-                for v in parsed.values():
-                    if isinstance(v, list):
-                        pairs.extend(v)
-                        break
+            content = resp.choices[0].message.content or ""
+            extracted = _parse_json_pairs(content)
+            pairs.extend(extracted)
         except Exception as exc:
             logger.warning(f"QA generation failed for chunk: {exc}")
 
-    # Append out-of-scope adversarial questions
-    oos = [
+    # Hardcoded out-of-scope queries for refusal testing
+    pairs.extend([
         {"question": "What is the weather forecast for campus tomorrow?", "ground_truth": ""},
         {"question": "Who won the football championship last year?", "ground_truth": ""},
         {"question": "How do I reset my Netflix password?", "ground_truth": ""},
-    ]
-    pairs.extend(oos)
+    ])
+
     logger.info(f"Generated {len(pairs)} QA pairs")
     return pairs

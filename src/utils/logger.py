@@ -4,6 +4,16 @@ import sys
 from datetime import datetime, timezone
 from typing import Any, Dict
 
+# Standard LogRecord attributes that are NOT user-supplied extras.
+# Python's logging merges extra={} kwargs directly into record.__dict__,
+# so we recover them by excluding every built-in key.
+_BUILTIN_LOG_ATTRS = frozenset({
+    "name", "msg", "args", "levelname", "levelno", "pathname", "filename",
+    "module", "exc_info", "exc_text", "stack_info", "lineno", "funcName",
+    "created", "msecs", "relativeCreated", "thread", "threadName",
+    "processName", "process", "message", "taskName",
+})
+
 
 class JSONFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
@@ -13,9 +23,10 @@ class JSONFormatter(logging.Formatter):
             "module": record.module,
             "message": record.getMessage(),
         }
-        # Attach any extra fields passed via the `extra` kwarg
-        if hasattr(record, "extra") and isinstance(record.extra, dict):
-            log_entry.update(record.extra)
+        # Attach any extra fields the caller passed via extra={...}
+        for key, value in record.__dict__.items():
+            if key not in _BUILTIN_LOG_ATTRS:
+                log_entry[key] = value
         return json.dumps(log_entry, default=str)
 
 
