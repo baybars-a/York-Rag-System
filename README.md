@@ -4,6 +4,16 @@ A hybrid-retrieval RAG assistant over a 216-document York University policy
 corpus, that cites its sources and refuses when the corpus can't support an
 answer. Runs fully locally — no API keys, no cloud, $0.
 
+![Answering a policy question with citations](docs/img/demo_answer.png)
+
+> Every image in this README is a capture of the running system answering a real
+> query — retrieval, citations and refusals are genuine, nothing is mocked up.
+> Reproduce them with `bash scripts/run_demo.sh` (needs Ollama).
+
+| Grounded answer | Honest refusal |
+|---|---|
+| ![Answer with citations](docs/img/demo_answer.png) | ![Refusal on an out-of-scope question](docs/img/demo_refusal.png) |
+
 ## Architecture
 
 The default path is linear: retrieve with both a lexical and a dense index, fuse
@@ -150,8 +160,10 @@ is capped by that label style and must not be compared across chunk sizes
 ([docs/EVALUATION.md](docs/EVALUATION.md)).
 
 **Auth.** No email verification (`emailVerified` is in the schema and never
-written) and no password reset. JWT sessions cannot be revoked server-side — a
-compromised token is valid until it expires (7 days).
+written) and no password reset. Sessions *are* revocable — each JWT is paired with
+a `Session` row that is checked on every request, so "sign out everywhere"
+invalidates live tokens immediately (`web/lib/sessions.ts`). The cost is one
+indexed lookup per authenticated request.
 
 **Operations.** Rate limiting and the inference cap are both in-process, so more
 than one web replica needs Redis. `TRUSTED_PROXY_DEPTH` defaults to 0, meaning

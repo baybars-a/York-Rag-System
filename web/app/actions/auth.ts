@@ -1,7 +1,8 @@
 "use server";
 
 import { AuthError } from "next-auth";
-import { signIn, signOut } from "@/auth";
+import { auth, signIn, signOut } from "@/auth";
+import { revokeAllUserSessions } from "@/lib/sessions";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/password";
 import { withHashLimit } from "@/lib/hash-semaphore";
@@ -71,5 +72,19 @@ export async function signInAction(_prev: ActionState, formData: FormData): Prom
 }
 
 export async function signOutAction(): Promise<void> {
+  await signOut({ redirectTo: "/" });
+}
+
+/**
+ * Revoke every session for the current user, on every device.
+ *
+ * The action a user needs after "I think someone has my password". Without
+ * server-side session records this was impossible: changing the password left
+ * existing JWTs valid until they expired.
+ */
+export async function signOutEverywhereAction(): Promise<void> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (userId) await revokeAllUserSessions(userId);
   await signOut({ redirectTo: "/" });
 }

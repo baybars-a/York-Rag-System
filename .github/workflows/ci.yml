@@ -30,12 +30,21 @@ jobs:
         # on wholesale would produce noise rather than signal. Tighten per module.
         run: mypy src api
 
-      - name: Test
+      - name: Unit tests
         # TESTING=1 keeps api.main importable without a configured shared secret;
         # the timeout stops a test that reaches for a live Ollama from hanging CI.
         env:
           TESTING: "1"
-        run: pytest tests -q --strict-markers --timeout=300
+        run: pytest tests -q --strict-markers --timeout=300 -m "not e2e"
+
+      - name: End-to-end tests
+        # Deliberately run in CI: they build a real index and load real models,
+        # but need no network or Ollama. They are the only tests that cross the
+        # module seams where the score-type bug lived, so skipping them here
+        # would defeat the point of having them.
+        env:
+          TESTING: "1"
+        run: pytest tests -q --strict-markers --timeout=900 -m e2e
 
   web:
     runs-on: ubuntu-latest

@@ -7,23 +7,66 @@ Everything here is reproducible from `scripts/`; results land in `data/eval/`.
 > chunk was truncated before embedding. Every measurement taken before that fix is
 > void and has been discarded.
 
-## The two eval sets
+## Why the eval set was the binding constraint
 
-| Set | Built by | Question style | Label | Use |
+At n=36 in-scope questions, a 95% interval on a rate is roughly ±16 points. The
+differences this project actually needs to decide — hybrid vs dense-only,
+reranker vs no reranker — measured 0–5 points. **No amount of careful analysis
+recovers signal that the sample size cannot support.** Every "the intervals
+overlap, so we cannot say" in an earlier version of this document was the same
+finding restated: the eval set, not the retrieval stack, was the bottleneck.
+
+So the set was enlarged before any further conclusions were drawn from it.
+
+## The eval sets
+
+| Set | Built by | Question style | Verification | Label |
 |---|---|---|---|---|
-| `qa_handwritten.json` | `build_handwritten_eval.py` | hand-written, deliberately paraphrased | source **document**, expanded to all its chunk ids | headline |
-| `qa_eval.json` | `build_eval_set.py` | LLM-generated *from* a chunk | that positional chunk | secondary |
+| `qa_handwritten.json` | hand-authored | human, deliberately paraphrased | human | source **document** → all its chunk ids |
+| `qa_generated.json` | `generate_eval_set_v2.py` | LLM, instructed to paraphrase | **verbatim span match** + filters | same |
+| `qa_combined.json` | both, concatenated | mixed | mixed | same |
+| `qa_eval.json` | `build_eval_set.py` (legacy) | LLM, written *from* a chunk | none | that positional chunk |
 
-The auto-generated set has two problems it states openly: questions reuse their
-source chunk's vocabulary (which flatters BM25), and a positional chunk id is a
-label no human can assign reliably. The hand-written set fixes both — a human can
-say "this policy answers the question", and paraphrasing removes the lexical
-overlap. It is the headline set for that reason.
+### How the generated questions are verified
 
-**Sizes.** 36 in-scope, 40 out-of-scope. The out-of-scope side was 6 probes, which
-cannot support a percentage: a rate over 6 observations has a 95% interval
-spanning most of the range. It was expanded to 40 and deliberately made harder —
-not just obvious off-topic questions, but:
+The model is asked for a question **and** a verbatim span from the source that
+answers it. The span is then checked by exact string match against the document.
+This is deterministic, costs no extra inference, and rejects the dominant failure
+mode — a plausible-sounding question the document does not actually answer. It is
+strictly stronger than asking a second LLM "is this answerable?", which is itself
+unreliable and doubles the cost.
+
+Three filters run on every candidate:
+
+1. **SPAN** — the quoted span must appear verbatim in the source document.
+2. **OVERLAP** — the question's content words must not overlap the source too
+   heavily (cutoff 0.55). A question that reuses the policy's vocabulary is a
+   lexical giveaway that flatters BM25 and would contaminate the very comparison
+   this set exists to settle.
+3. **SHAPE** — a real question, sane length, and not a meta-question about "the
+   document" (the asker has not seen it).
+
+**This set is not human-verified.** Span-matching proves the document contains the
+quoted text and that the model believed it answers the question; it does not prove
+a human would agree the question is well-posed. The hand-written questions remain
+the higher-trust subset, both are compiled separately, and any result that differs
+between them is reported as differing rather than averaged away.
+
+### Guarding against the bias this method could introduce
+
+LLM-generated questions are written *from* the source, so they tend to reuse its
+vocabulary — precisely the flaw the legacy `build_eval_set.py` set admits to. If
+that bias were present here it would inflate BM25 and invert the lexical-vs-dense
+conclusion. `scripts/eval_set_stats.py` measures it directly, comparing mean
+question↔source lexical overlap between the hand-written and generated sets with
+bootstrap intervals. Results: `data/eval/eval_set_stats.md`. The comparison is run
+before the component decisions are believed, not after.
+
+### Out-of-scope probes
+
+The out-of-scope side was 6 probes, which cannot support a percentage: a rate over
+6 observations has a 95% interval spanning most of the range. It was expanded to
+40 and deliberately made harder — not just obvious off-topic questions, but:
 
 - other institutions' policies on in-corpus topics (U of T, McGill, UBC)
 - external legislation (Ontario ESA, the Charter) rather than York policy
@@ -33,9 +76,36 @@ not just obvious off-topic questions, but:
 - questions the corpus describes the *process* for but cannot answer the
   *outcome* of ("will I win my grade appeal?")
 
-It is still small. Every rate below carries `n` and a 95% interval
+Every rate below carries `n` and a 95% interval
 (`src/evaluation/stats_utils.py`: Wilson for proportions, percentile bootstrap for
 means).
+
+## Deciding whether a component earns its place
+
+Reporting two marginal rates and noting that their intervals overlap is not a
+decision — and at n=36 two 78% rates will *always* overlap, so that framing can
+never conclude anything. `scripts/decide_components.py` asks the sharper question.
+
+Both configurations run on the **same** queries, so the comparison is paired.
+McNemar's exact test then looks only at the *discordant* queries — the ones where
+toggling the component changed the outcome — and ignores the rest, which carry no
+information about it. That is dramatically more powerful than comparing marginals
+at this sample size.
+
+The decision rule accounts for cost, not just significance:
+
+| Outcome | Verdict |
+|---|---|
+| Component wins, p < 0.05 | **KEEP** — the latency is bought and paid for |
+| Component loses, p < 0.05 | **REMOVE** — clean negative result |
+| Not significant, component is expensive | **REMOVE** — on cost grounds |
+| Not significant, component is ~free | **KEEP** — removing it buys nothing |
+
+The third row is the one that matters. **The burden of proof sits with the
+expensive component.** Something that cannot be shown to help and consumes most of
+the retrieval budget should go; "retained behind a flag pending further
+evaluation" is a way of never paying that bill. Results:
+`data/eval/component_decisions.md`.
 
 ## Failure-mode analysis
 

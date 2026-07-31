@@ -224,6 +224,48 @@ without that justification:
   negative result, the open question is whether the *existing* reranker earns its
   place at all, which is the cheaper thing to settle first.
 
+## ADR-13 — Revocable sessions on top of JWT
+
+**Decision.** Pair every JWT with a `Session` row and check it on each request.
+
+**The constraint.** The Credentials provider forces `session.strategy = "jwt"`, so
+Auth.js will not use database sessions on its own: the cookie is self-contained
+and nothing server-side is consulted. The `Session` model existed in the schema
+and was never written to — a table that looked like security and wasn't.
+
+**Alternatives.** A revocation *epoch* per user (one timestamp; invalidates all of
+a user's sessions at once) is cheaper — no per-session row, no per-request lookup.
+It cannot express "sign out that one device", which is the common case.
+
+**Rationale.** Sign-in mints a row and stamps its id into the token as `sid`; the
+`session` callback verifies the row exists, has not expired, and belongs to the
+claimed user. Failing that check omits `session.user.id`, which every route
+already treats as unauthenticated — so revocation needed no changes to the
+authorization checks themselves. Sign-out deletes the row; "sign out everywhere"
+deletes all of the user's.
+
+**Cost, stated plainly.** One indexed lookup per authenticated request. That is
+the price of revocability with stateless tokens. It is a real cost and the reason
+the check loads two columns rather than the user record.
+
+## ADR-14 — Component decisions are paired tests with a cost rule, not interval comparisons
+
+**Decision.** Whether a component ships is decided by
+`scripts/decide_components.py`: a paired McNemar exact test on the queries where
+toggling the component changes the outcome, combined with its measured latency.
+
+**What was wrong with the previous approach.** Reporting two marginal rates and
+observing that their intervals overlap cannot conclude anything — at n=36, two 78%
+rates *always* overlap. Every "retained behind a flag pending further evaluation"
+in earlier revisions was that non-conclusion in disguise, and it let an expensive
+component stay indefinitely without ever justifying itself.
+
+**Rationale.** The comparison is naturally paired (same queries, one component
+toggled), and McNemar's test uses only the discordant pairs — far more powerful
+than comparing marginals. The decision rule then puts the burden of proof on the
+expensive component: not-significant plus expensive means **remove**;
+not-significant plus free means keep, because removing it buys nothing.
+
 ## ADR-10 — Chunk length is denominated in the embedding model's own tokenizer
 
 **Decision.** Size chunks with `AutoTokenizer` for the embedding model

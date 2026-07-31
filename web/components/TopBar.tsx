@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
+import { signOutEverywhereAction } from "@/app/actions/auth";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -28,6 +29,15 @@ function AuthControls({ onOpenHistory }: { onOpenHistory: () => void }) {
         >
           Sign out
         </button>
+        <form action={signOutEverywhereAction}>
+          <button
+            type="submit"
+            title="Revoke every active session, on all devices"
+            className="rounded-full px-3 py-1.5 text-sm text-ink-faint transition-colors hover:bg-surface-sunk hover:text-caution"
+          >
+            Sign out everywhere
+          </button>
+        </form>
       </div>
     );
   }

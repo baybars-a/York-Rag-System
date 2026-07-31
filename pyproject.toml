@@ -64,4 +64,5 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 markers = [
     "integration: tests that require a live Ollama server (deselected in CI)",
+    "e2e: end-to-end tests that build a real index and load real models — slow but hermetic (no network, no Ollama)",
 ]
