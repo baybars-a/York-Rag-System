@@ -74,8 +74,22 @@ def gate_decision(
     return (value < threshold), value
 
 
-def build_sources(chunks: Sequence[ScoredChunk]) -> list[dict[str, Any]]:
-    """Serialise chunks into the source records the UI and API consume."""
+def build_sources(
+    chunks: Sequence[ScoredChunk], min_score: float | None = None
+) -> list[dict[str, Any]]:
+    """Serialise chunks into the source records the UI and API consume.
+
+    Chunks scoring below `min_display_source_score` are dropped. They are still
+    in the LLM's context — this is only about what the UI claims the answer is
+    grounded in, and "Grounded · 6 sources" where four scored 0.000 is a claim
+    the system cannot support. The top chunk is always kept so a non-refused
+    answer never renders with zero citations.
+    """
+    floor = min_score if min_score is not None else settings.min_display_source_score
+    kept = [c for c in chunks if c.score >= floor]
+    if not kept and chunks:
+        kept = [chunks[0]]
+    chunks = kept
     return [
         {
             "file_name": c.metadata.get("file_name") or "unknown",

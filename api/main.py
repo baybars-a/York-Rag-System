@@ -99,6 +99,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("Loading retrieval pipeline…")
     _pipeline = RetrievalPipeline()
     logger.info("Pipeline ready")
+
+    # Warn, don't exit: /search works without an LLM, and a transient Ollama
+    # outage should not stop the service from booting. But say it plainly at
+    # startup rather than letting every /chat fail with a generic message.
+    ok, detail = check_llm_available()
+    if ok:
+        logger.info(f"LLM available: {detail}")
+    else:
+        logger.warning(f"LLM preflight failed — /chat will not work: {detail}")
+
     yield
 
 
@@ -128,6 +138,37 @@ def _index_ready() -> bool:
     )
 
 
+def check_llm_available() -> tuple[bool, str]:
+    """Is the *configured* model actually pulled?
+
+    Retrieval readiness says nothing about generation. With the model missing,
+    every request retrieves correctly, passes the gate, and then dies at the
+    generation call — surfacing as a generic "Generation failed. Is Ollama
+    running?" when Ollama is running perfectly well and simply does not have
+    `settings.llm_model`. Naming the real cause here saves that hunt.
+    """
+    import httpx
+
+    want = settings.llm_model
+    try:
+        resp = httpx.get(f"{settings.ollama_host}/api/tags", timeout=5.0)
+        resp.raise_for_status()
+        available = {m.get("name", "") for m in resp.json().get("models", [])}
+    except Exception as exc:
+        return False, f"could not reach Ollama at {settings.ollama_host}: {exc}"
+
+    if want in available:
+        return True, want
+    # Ollama reports "name:tag"; accept a bare name matching a single tag.
+    if any(a.split(":")[0] == want.split(":")[0] for a in available):
+        near = sorted(a for a in available if a.split(":")[0] == want.split(":")[0])
+        return False, f"LLM_MODEL='{want}' is not pulled; similar tags present: {near}"
+    return False, (
+        f"LLM_MODEL='{want}' is not pulled. Run `ollama pull {want}`. "
+        f"Available: {sorted(available)}"
+    )
+
+
 def _retrieve_with_limit(pipeline, query: str, **kwargs) -> dict:
     """Run retrieval under the shared-model concurrency cap."""
     if not _model_semaphore.acquire(timeout=_INFERENCE_TIMEOUT_SECONDS):
@@ -152,13 +193,22 @@ class SearchRequest(BaseModel):
 # ── Endpoints ────────────────────────────────────────────────────────────────
 @app.get("/health")
 def health() -> JSONResponse:
-    """503 until the index is loaded, so orchestrators don't route traffic early."""
+    """503 until the index is loaded, so orchestrators don't route traffic early.
+
+    `llm_available` is reported but deliberately does NOT affect the status code:
+    /search is fully functional without a generation model, and flapping the
+    health check on a transient Ollama outage would take the whole service out of
+    rotation for a dependency half its endpoints don't need.
+    """
     ready = _index_ready()
+    llm_ok, llm_detail = check_llm_available()
     return JSONResponse(
         {
             "status": "ok" if ready else "loading",
             "index_ready": ready,
             "model": settings.llm_model,
+            "llm_available": llm_ok,
+            "llm_detail": llm_detail,
         },
         status_code=200 if ready else 503,
     )

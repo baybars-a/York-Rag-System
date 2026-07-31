@@ -2,10 +2,86 @@
 
 Everything here is reproducible from `scripts/`; results land in `data/eval/`.
 
-> **All numbers were regenerated after the chunking fix (ADR-10).** Chunks were
-> previously sized with a tokenizer no model in the system used, so most of every
-> chunk was truncated before embedding. Every measurement taken before that fix is
-> void and has been discarded.
+---
+
+## The config bug that invalidated every number
+
+This section exists because it is the most useful thing in this document. Every
+benchmark below was regenerated after it; nothing was carried forward.
+
+### What was wrong
+
+`chunker.py` sized chunks at 1000 tokens of `cl100k_base` — OpenAI's BPE
+tokenizer. No model in this system is an OpenAI model. The chunks are consumed by:
+
+- `all-MiniLM-L6-v2`, which truncates at **256 WordPiece tokens**
+- `ms-marco-MiniLM-L-6-v2`, which truncates at 512
+
+1000 cl100k tokens is roughly 700 WordPiece tokens, so the median chunk was
+~2.7× the embedder's limit. **The tail of nearly every chunk was discarded before
+embedding and could never be retrieved by vector search**, and the cross-encoder
+was scoring relevance on a fraction of the text it appeared to be reading.
+
+Nothing failed. `sentence-transformers` truncates silently by design — that is
+the correct library behaviour, and it is exactly what makes the bug invisible.
+There was no exception, no warning, no failing test. The index was simply wrong,
+and every measurement taken on it was faithfully reporting a broken pipeline.
+
+### Before and after
+
+| | Before | After |
+|---|---|---|
+| Tokenizer used for sizing | `cl100k_base` (OpenAI) | `all-MiniLM-L6-v2` (the embedder's own) |
+| Nominal chunk size | 1000 | 200 |
+| Median chunk, in embedder tokens | ~700 | 202 |
+| Max chunk, in embedder tokens | far above 256 | **206** |
+| Chunks exceeding the 256 limit | ~88% | **0** |
+| Chunks in the index | ~1,100 | 2,864 |
+| End-to-end success (n=36) | 28% | **44%** |
+| Reranker demotions | 28% | 17% |
+
+### What it did to the conclusions
+
+Two findings had been written up as measured negative results. Both **reversed**:
+
+| Claim, pre-fix | Post-fix |
+|---|---|
+| "The cross-encoder is net-negative for recall" (0.53 RRF-only vs 0.43 reranked) | No longer negative; the difference moved inside the noise |
+| "The fitted gate threshold degenerates to τ ≈ 0.001 on every fold" | It does not; τ is meaningful on every fold |
+
+Both were artefacts of truncation, and both were *correct measurements of the
+system as it actually was*. A cross-encoder shown the first third of each chunk
+really does demote the right answer. A signal that degraded really does have
+nothing to threshold on. The measurements were not sloppy — the thing being
+measured was broken.
+
+### What was changed so it cannot recur
+
+`Settings` now refuses to construct if `chunk_size` exceeds the embedding model's
+usable context:
+
+```python
+limit = self.embedding_max_seq_length - 2   # leave room for [CLS]/[SEP]
+if self.chunk_size > limit:
+    raise ValueError(...)
+```
+
+A misconfiguration that previously produced a quietly degraded index now fails at
+startup. `tests/test_e2e_pipeline.py` additionally asserts the invariant against a
+real built index, so a change to the chunker that reintroduces truncation fails
+CI rather than silently costing recall.
+
+### The transferable lesson
+
+A silent-truncation bug is invisible to unit tests, invisible to integration
+tests that mock the embedder, and invisible in the output — the system returns
+plausible answers the whole time. What surfaced it was checking a *property of the
+artefact* rather than a property of the code: tokenize the stored chunks with the
+model that consumes them and count how many exceed its limit. That check now runs
+in CI. It is worth asking of any retrieval system whose numbers you are about to
+trust, including your own.
+
+---
 
 ## Why the eval set was the binding constraint
 

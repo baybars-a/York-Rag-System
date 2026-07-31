@@ -4,13 +4,15 @@ A hybrid-retrieval RAG assistant over a 216-document York University policy
 corpus, that cites its sources and refuses when the corpus can't support an
 answer. Runs fully locally — no API keys, no cloud, $0.
 
-![Answering a policy question with citations](docs/img/demo_answer.png)
+![Asking a policy question and getting a cited answer](docs/img/demo.gif)
 
-> Every image in this README is a capture of the running system answering a real
-> query — retrieval, citations and refusals are genuine, nothing is mocked up.
-> Reproduce them with `bash scripts/run_demo.sh` (needs Ollama).
+> **The GIF is sped up 8×.** Real measured latency is 3.2 s of retrieval plus
+> local CPU generation, which is slow and honestly reported below rather than
+> hidden. Everything shown is the running system answering real queries —
+> retrieval, citations and refusals are genuine, nothing is mocked up. Reproduce
+> with `bash scripts/run_demo.sh` (needs Ollama).
 
-| Grounded answer | Honest refusal |
+| Grounded answer, with citations | Honest refusal when the corpus can't support an answer |
 |---|---|
 | ![Answer with citations](docs/img/demo_answer.png) | ![Refusal on an out-of-scope question](docs/img/demo_refusal.png) |
 
@@ -175,6 +177,13 @@ returns 503.
 **Corpus.** Scanned PDFs are not OCR'd — pages with no extractable text are logged
 and skipped. RAGAS evaluation needs an OpenAI key and is the one part of the
 project that is not $0 / local; it is not installed by default.
+
+**Citation rendering.** The model is instructed to cite inline as
+`[Source: <filename>, page N, <chunk_id>]`, which is verbose and duplicates the
+citation panel below the answer — visible in the screenshot above. It is that
+explicit because it makes citations checkable in the eval; a friendlier format is
+a prompt change that would need the grounding behaviour re-measured, so it has not
+been made casually.
 
 ## Development
 

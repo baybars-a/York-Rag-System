@@ -37,6 +37,12 @@ class Settings(BaseSettings):
     # Applies to cross-encoder scores, which live in [0, 1]. RRF scores are on a
     # different scale entirely — see `rrf_gate_threshold`.
     confidence_threshold: float = 0.3
+    # Minimum score for a chunk to be *shown* as a citation. Everything retrieved
+    # still goes into the LLM's context; this only governs what the UI claims the
+    # answer is grounded in. Listing a chunk the reranker scored at 0.000 as a
+    # "source" actively misleads — it inflates the source count and invites a
+    # reader to check a document that contributed nothing.
+    min_display_source_score: float = 0.01
 
     # ── Adaptive confidence-gated retrieval (opt-in; see src/retrieval/confidence.py)
     # Retained behind flags as a negative result: RRF-only beat both adaptive and

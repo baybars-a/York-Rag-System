@@ -175,3 +175,61 @@ def test_chat_gates_rrf_scored_chunks_on_the_rrf_scale(client, monkeypatch):
     assert '"refused": false' in r.text.lower(), (
         "A maximal RRF score was refused — the gate is comparing scales again."
     )
+
+
+# ── LLM preflight ────────────────────────────────────────────────────────────
+def test_preflight_detects_a_configured_but_unpulled_model(monkeypatch):
+    """The failure this exists for: retrieval is fine, generation is impossible.
+
+    A model named in settings but never pulled produced a generic
+    "Generation failed. Is Ollama running?" on every /chat — while Ollama was
+    running perfectly well. Nothing else catches it: the e2e tests stub the LLM,
+    and /health only reports index readiness.
+    """
+    import httpx
+
+    class _Resp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"models": [{"name": "llama3.1:8b"}, {"name": "qwen2.5-coder:7b"}]}
+
+    monkeypatch.setattr(api_main.settings, "llm_model", "llama3.2:3b")
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: _Resp())
+
+    ok, detail = api_main.check_llm_available()
+    assert ok is False
+    assert "not pulled" in detail
+    assert "ollama pull llama3.2:3b" in detail
+    assert "llama3.1:8b" in detail  # tells you what you *do* have
+
+
+def test_preflight_passes_when_the_model_is_present(monkeypatch):
+    import httpx
+
+    class _Resp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"models": [{"name": "llama3.2:3b"}]}
+
+    monkeypatch.setattr(api_main.settings, "llm_model", "llama3.2:3b")
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: _Resp())
+    ok, detail = api_main.check_llm_available()
+    assert ok is True
+    assert detail == "llama3.2:3b"
+
+
+def test_preflight_reports_an_unreachable_ollama_distinctly(monkeypatch):
+    """"Ollama is down" and "model missing" need different fixes."""
+    import httpx
+
+    def _boom(*a, **k):
+        raise httpx.ConnectError("connection refused")
+
+    monkeypatch.setattr(httpx, "get", _boom)
+    ok, detail = api_main.check_llm_available()
+    assert ok is False
+    assert "could not reach Ollama" in detail

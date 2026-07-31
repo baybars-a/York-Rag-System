@@ -12,7 +12,10 @@ cd "$(dirname "$0")/.."
 
 API_PORT=${API_PORT:-8000}
 WEB_PORT=${WEB_PORT:-3000}
-export LLM_MAX_TOKENS=${LLM_MAX_TOKENS:-140}
+# High enough that the answer finishes its last citation — a demo screenshot
+# ending in a dangling "[Source" looks like a bug. Still below the 600 default so
+# the capture does not take forever on CPU.
+export LLM_MAX_TOKENS=${LLM_MAX_TOKENS:-320}
 export ALLOW_UNAUTHENTICATED=${ALLOW_UNAUTHENTICATED:-1}
 export RAG_API_URL="http://127.0.0.1:${API_PORT}"
 
@@ -67,16 +70,25 @@ echo "[demo] capturing"
 ( cd web && node scripts/capture_demo.mjs \
     --base "http://localhost:${WEB_PORT}" --out ../docs/img )
 
-# Video -> GIF. Two-pass palette so the text stays legible at 12fps.
+# Video -> GIF.
+#
+# The recording is mostly dead air: generation on CPU takes minutes, so a
+# real-time GIF would be ~13 MB of a barely-moving page. It is accelerated
+# ${GIF_SPEED}x and capped at ${GIF_MAX_SECONDS}s of output. The README labels it
+# as sped up and quotes the real measured latency next to it — an unlabelled
+# accelerated demo would misrepresent the system's speed.
+GIF_SPEED=${GIF_SPEED:-8}
+GIF_MAX_SECONDS=${GIF_MAX_SECONDS:-20}
 if command -v ffmpeg > /dev/null && [ -d .demo-video ]; then
   webm=$(ls -t .demo-video/*.webm 2>/dev/null | head -1 || true)
   if [ -n "$webm" ]; then
-    echo "[demo] building GIF from ${webm}"
+    echo "[demo] building GIF from ${webm} (${GIF_SPEED}x)"
+    filters="setpts=PTS/${GIF_SPEED},fps=10,scale=760:-1:flags=lanczos"
     ffmpeg -y -loglevel error -i "$webm" \
-      -vf "fps=12,scale=900:-1:flags=lanczos,palettegen" /tmp/demo_palette.png
+      -vf "${filters},palettegen=max_colors=128:stats_mode=diff" /tmp/demo_palette.png
     ffmpeg -y -loglevel error -i "$webm" -i /tmp/demo_palette.png \
-      -lavfi "fps=12,scale=900:-1:flags=lanczos[x];[x][1:v]paletteuse" \
-      docs/img/demo.gif
+      -lavfi "${filters}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=3" \
+      -t "${GIF_MAX_SECONDS}" docs/img/demo.gif
     echo "[demo] wrote docs/img/demo.gif ($(du -h docs/img/demo.gif | cut -f1))"
   fi
 fi

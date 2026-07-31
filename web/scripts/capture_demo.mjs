@@ -85,8 +85,14 @@ try {
   await page.screenshot({ path: `${OUT}/demo_retrieving.png` });
   await waitForAnswer(page, 1);
   await page.waitForTimeout(1500);
+  // Scroll back to the question before capturing: the view auto-follows the
+  // stream, so a shot taken as-is starts mid-answer with the question hidden
+  // behind the sticky header — useless as a hero image.
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${OUT}/demo_answer.png` });
   // Citations render inline under the answer, so one full-page shot has both.
-  await page.screenshot({ path: `${OUT}/demo_answer.png`, fullPage: true });
+  await page.screenshot({ path: `${OUT}/demo_answer_full.png`, fullPage: true });
 
   console.log(`→ 3/3 refusal: "${OUT_OF_SCOPE}"`);
   await ask(page, OUT_OF_SCOPE);

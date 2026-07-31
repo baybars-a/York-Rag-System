@@ -291,17 +291,23 @@ def test_chat_survives_an_llm_failure_without_breaking_the_stream(client):
 
 
 def test_gate_refuses_a_directly_answerable_query(indexed_pipeline):
-    """Pins the false-refusal defect the eval measures at 36%.
+    """The cross-encoder's absolute score is not a stable relevance signal.
 
     "how much extra exam time can I get?" is answered verbatim by the fixture's
-    accommodation policy, and retrieval ranks that policy first. The
-    cross-encoder nevertheless scores the correct chunk at ~0.05, so the fixed
-    0.3 gate closes and the user is told there is no evidence.
+    accommodation policy, and retrieval ranks that policy first. The cross-encoder
+    still scores the correct chunk at ~0.05, so the fixed 0.3 gate closes.
 
-    This asserts the CURRENT behaviour so the defect is visible in the suite
-    rather than only in a report. It is expected to start failing when the gate
-    is fixed — at which point invert it. The measured alternative (gate on vector
-    similarity instead) is in DECISIONS.md ADR-6.
+    SCOPE — read this before citing the test. The *magnitude* here is a
+    small-corpus artefact: with only three documents the cross-encoder has no
+    strong match to anchor against, and the same query scores 0.507 against the
+    full 2,864-chunk index. So this is not a reproduction of the 36% false-refusal
+    rate measured on the real corpus; it demonstrates the underlying mechanism —
+    an absolute threshold on a score that moves with corpus composition — in a
+    form small enough to test hermetically.
+
+    Asserted as current behaviour so the mechanism is visible in the suite rather
+    than only in a report. Expected to fail if the gate signal changes; invert it
+    then and update ADR-6.
     """
     from src.llm.generator import gate_decision
 

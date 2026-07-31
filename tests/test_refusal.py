@@ -110,3 +110,45 @@ def test_reconcile_refusal_precedence():
     refused, _, by = reconcile_refusal(False, f"  {REFUSAL_MESSAGE}  ")
     assert refused is True
     assert by == "model"
+
+
+# ── Source display filtering ─────────────────────────────────────────────────
+def test_zero_relevance_chunks_are_not_listed_as_sources():
+    """"Grounded · 6 sources" must not count chunks the reranker scored at 0.
+
+    Observed in the real UI: an answer cited six documents, four of which scored
+    0.000. Every one of those is an invitation to go read a policy that
+    contributed nothing to the answer.
+    """
+    from src.llm.generator import build_sources
+
+    chunks = [
+        _chunk("relevant text", 0.51, "a"),
+        _chunk("somewhat", 0.014, "b"),
+        _chunk("irrelevant", 0.0004, "c"),
+        _chunk("irrelevant", 0.0, "d"),
+    ]
+    sources = build_sources(chunks)
+    assert [s["chunk_id"] for s in sources] == ["a", "b"]
+
+
+def test_source_filtering_never_strips_every_citation():
+    """A non-refused answer with no citations at all would be worse than the bug."""
+    from src.llm.generator import build_sources
+
+    all_low = [_chunk("t", 0.0001, "a"), _chunk("t", 0.0, "b")]
+    sources = build_sources(all_low)
+    assert len(sources) == 1
+    assert sources[0]["chunk_id"] == "a"
+
+
+def test_source_filtering_is_display_only():
+    """Low-scoring chunks stay in the LLM's context; only the citation list shrinks."""
+    from src.llm.generator import build_sources
+    from src.prompts.templates import build_answer_prompt
+
+    chunks = [_chunk("high relevance passage", 0.9, "a"), _chunk("low passage", 0.0, "b")]
+    assert len(build_sources(chunks)) == 1
+    prompt = build_answer_prompt("q?", chunks)
+    assert "high relevance passage" in prompt
+    assert "low passage" in prompt, "context must still contain every retrieved chunk"
