@@ -2,10 +2,11 @@
 import math
 
 from src.evaluation.retrieval_metrics import (
+    aggregate,
+    hit_rate_at_k,
+    ndcg_at_k,
     recall_at_k,
     reciprocal_rank,
-    ndcg_at_k,
-    aggregate,
 )
 
 RANKED = ["a", "b", "c", "d", "e"]
@@ -63,3 +64,32 @@ def test_aggregate_averages_over_queries():
 
 def test_aggregate_empty():
     assert aggregate([], [], ks=[5]) == {"n_queries": 0}
+
+
+# ── hit_rate_at_k ────────────────────────────────────────────────────────────
+def test_hit_rate_is_binary():
+    assert hit_rate_at_k(RANKED, {"c"}, k=3) == 1.0
+    assert hit_rate_at_k(RANKED, {"c"}, k=2) == 0.0
+
+
+def test_hit_rate_is_not_capped_by_label_set_size():
+    """The reason hit-rate is the headline for document-level labels.
+
+    `recall_at_k` divides by |relevant|, so expanding a label to every chunk of a
+    source document caps it at k/|relevant| — a retriever that puts the right
+    document at rank 1 still scores 0.05 against a 20-chunk document. Hit-rate
+    asks the question we actually care about and is unaffected.
+    """
+    many_relevant = {f"chunk{i}" for i in range(20)} | {"a"}
+    assert hit_rate_at_k(RANKED, many_relevant, k=5) == 1.0
+    assert recall_at_k(RANKED, many_relevant, k=5) < 0.05
+
+
+def test_hit_rate_empty_relevant_is_zero():
+    assert hit_rate_at_k(RANKED, set(), k=5) == 0.0
+
+
+def test_aggregate_reports_hit_rate():
+    out = aggregate([["a", "b"], ["b", "a"]], [{"a"}, {"a"}], ks=[1, 2])
+    assert out["hit_rate@1"] == 0.5
+    assert out["hit_rate@2"] == 1.0

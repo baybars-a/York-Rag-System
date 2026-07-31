@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from openai import OpenAI
 
 from src.config.settings import settings
@@ -29,7 +31,12 @@ def rewrite_query(query: str) -> str:
             temperature=0.0,
             max_tokens=120,
         )
-        rewritten = resp.choices[0].message.content.strip()
+        # `content` is Optional in the OpenAI schema; a refusal or empty
+        # completion would otherwise raise AttributeError here.
+        rewritten = (resp.choices[0].message.content or "").strip()
+        if not rewritten:
+            logger.warning("Query rewriting returned nothing, using original query")
+            return query
         logger.info("Query rewritten", extra={"original": query, "rewritten": rewritten})
         return rewritten
     except Exception as exc:

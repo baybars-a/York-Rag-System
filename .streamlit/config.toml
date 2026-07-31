@@ -1,0 +1,12 @@
+# York University — Policy Assistant theme.
+# Base widget theming; fine detail lives in app/styles/custom.css.
+[theme]
+base = "light"
+primaryColor = "#E31837"           # York Red — buttons, toggles, focus, sliders
+backgroundColor = "#FFFFFF"        # main surface
+secondaryBackgroundColor = "#F6F5F3"  # sidebar / warm-neutral canvas
+textColor = "#1A1A1A"              # ink
+font = "sans serif"
+
+[server]
+headless = true

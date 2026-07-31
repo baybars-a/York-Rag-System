@@ -10,20 +10,40 @@ Convention: `ranked` is ordered best-first (rank 1 = index 0).
 from __future__ import annotations
 
 import math
-from typing import Iterable, List, Sequence, Set
+from collections.abc import Iterable, Sequence
 
 
-def recall_at_k(ranked: Sequence[str], relevant: Set[str], k: int) -> float:
+def recall_at_k(ranked: Sequence[str], relevant: set[str], k: int) -> float:
     """Fraction of relevant items found in the top-k.
 
-    With a single relevant item this is a 0/1 hit@k."""
+    With a single relevant item this is a 0/1 hit@k.
+
+    CAUTION with document-level labels. When `relevant` is every chunk of a
+    source document, this metric is capped at `k / len(relevant)` — with ~14
+    chunks per document, recall@5 can never exceed 0.36 no matter how good the
+    retriever is. It also penalises a retriever for *not* returning 14 chunks of
+    the same document, which is the opposite of what we want. Use
+    `hit_rate_at_k` as the headline for that label style.
+    """
     if not relevant:
         return 0.0
     top = set(ranked[:k])
     return len(top & relevant) / len(relevant)
 
 
-def reciprocal_rank(ranked: Sequence[str], relevant: Set[str], k: int | None = None) -> float:
+def hit_rate_at_k(ranked: Sequence[str], relevant: set[str], k: int) -> float:
+    """1.0 if *any* relevant item appears in the top-k, else 0.0.
+
+    The right question for document-level known-item retrieval: "did a chunk from
+    the correct policy surface at all?" — not "what fraction of that policy's
+    chunks surfaced?".
+    """
+    if not relevant:
+        return 0.0
+    return 1.0 if any(cid in relevant for cid in ranked[:k]) else 0.0
+
+
+def reciprocal_rank(ranked: Sequence[str], relevant: set[str], k: int | None = None) -> float:
     """1 / rank of the first relevant item (0 if none in the cutoff)."""
     limit = len(ranked) if k is None else k
     for idx, cid in enumerate(ranked[:limit]):
@@ -32,7 +52,7 @@ def reciprocal_rank(ranked: Sequence[str], relevant: Set[str], k: int | None = N
     return 0.0
 
 
-def ndcg_at_k(ranked: Sequence[str], relevant: Set[str], k: int) -> float:
+def ndcg_at_k(ranked: Sequence[str], relevant: set[str], k: int) -> float:
     """Normalised DCG with binary relevance.
 
     DCG = Σ rel_i / log2(i + 2). IDCG is the DCG of the ideal ranking
@@ -50,27 +70,31 @@ def ndcg_at_k(ranked: Sequence[str], relevant: Set[str], k: int) -> float:
 
 def aggregate(
     per_query_ranked: Iterable[Sequence[str]],
-    per_query_relevant: Iterable[Set[str]],
+    per_query_relevant: Iterable[set[str]],
     ks: Sequence[int],
 ) -> dict:
     """Average each metric over a set of queries.
 
-    Returns {"recall@k": ..., "mrr@k": ..., "ndcg@k": ..., "n_queries": N}."""
-    ranked_lists: List[Sequence[str]] = list(per_query_ranked)
-    relevant_sets: List[Set[str]] = list(per_query_relevant)
+    Returns {"hit_rate@k": ..., "recall@k": ..., "mrr@k": ..., "ndcg@k": ...,
+    "n_queries": N}."""
+    ranked_lists: list[Sequence[str]] = list(per_query_ranked)
+    relevant_sets: list[set[str]] = list(per_query_relevant)
     n = len(ranked_lists)
     if n == 0:
         return {"n_queries": 0}
 
     out: dict = {"n_queries": n}
     for k in ks:
+        out[f"hit_rate@{k}"] = sum(
+            hit_rate_at_k(r, rel, k) for r, rel in zip(ranked_lists, relevant_sets, strict=True)
+        ) / n
         out[f"recall@{k}"] = sum(
-            recall_at_k(r, rel, k) for r, rel in zip(ranked_lists, relevant_sets)
+            recall_at_k(r, rel, k) for r, rel in zip(ranked_lists, relevant_sets, strict=True)
         ) / n
         out[f"mrr@{k}"] = sum(
-            reciprocal_rank(r, rel, k) for r, rel in zip(ranked_lists, relevant_sets)
+            reciprocal_rank(r, rel, k) for r, rel in zip(ranked_lists, relevant_sets, strict=True)
         ) / n
         out[f"ndcg@{k}"] = sum(
-            ndcg_at_k(r, rel, k) for r, rel in zip(ranked_lists, relevant_sets)
+            ndcg_at_k(r, rel, k) for r, rel in zip(ranked_lists, relevant_sets, strict=True)
         ) / n
     return out

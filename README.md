@@ -1,160 +1,186 @@
-# UniQ — University Policy RAG System
+# UniQ — York University Policy Assistant
 
-A production-grade Retrieval-Augmented Generation system for university policy documents.
-Runs **fully locally** — no API keys, no cloud services, $0 cost.
-
-## Actual Stack
-
-| Component | Technology |
-|---|---|
-| LLM | `llama3.2:1b` via [Ollama](https://ollama.com) (local, CPU) |
-| Embeddings | `all-MiniLM-L6-v2` via SentenceTransformers (local, ~90 MB) |
-| Reranker | `cross-encoder/ms-marco-MiniLM-L-6-v2` (local, ~117 MB) |
-| Vector store | ChromaDB (persistent, cosine HNSW) |
-| BM25 | rank-bm25 (in-memory, pickle-persisted) |
-| UI | Streamlit with debug panel |
-| Deployment | Docker Compose (multi-service) |
+A hybrid-retrieval RAG assistant over a 216-document York University policy
+corpus, that cites its sources and refuses when the corpus can't support an
+answer. Runs fully locally — no API keys, no cloud, $0.
 
 ## Architecture
 
-```
-User Query
-  ↓
-[Optional] Query Rewriting (llama3.2:1b via Ollama)
-  ↓
-BM25 Retrieval (rank_bm25, top-20)   +   Vector Retrieval (ChromaDB, top-20)
-  ↓                                              ↓
-              RRF Fusion (k=60)
-                    ↓
-     Cross-Encoder Reranking (ms-marco-MiniLM-L-6-v2)
-           raw logit → sigmoid → [0,1] relevance probability
-                    ↓
-            Top-K Context (default: 6 chunks)
-                    ↓
-       llama3.2:1b Answer Generation (via Ollama)
-                    ↓
-      Citation + Refusal Layer (threshold: relevance < 0.3)
+The default path is linear: retrieve with both a lexical and a dense index, fuse
+the ranked lists, rerank, gate, then answer with citations. The adaptive branches
+exist behind flags and are **off by default** — see
+[What still doesn't work](#what-still-doesnt-work).
+
+```mermaid
+flowchart TD
+    Q[User query] --> BM25["BM25 lexical · top-20"]
+    Q --> VEC["Vector dense · top-20"]
+    BM25 --> RRF["RRF fusion · k=60"]
+    VEC --> RRF
+    RRF --> CE["Cross-encoder rerank · top-6"]
+    CE --> GATE{"Refusal gate<br/>score ≥ threshold?"}
+    GATE -->|yes| LLM["LLM answer + citations"]
+    GATE -->|no| REF["Refuse: insufficient evidence"]
+
+    style GATE fill:#009E73,color:#fff
 ```
 
-## Quick Start (Docker — recommended)
+Every stage emits a `ScoredChunk` carrying its own `ScoreType`, because BM25,
+cosine, RRF and cross-encoder scores are on four incompatible scales. The gate
+picks its threshold from the score's type; comparing them naively refused 100% of
+queries (see [DECISIONS.md](DECISIONS.md) ADR-11).
+
+| Component | Technology |
+|---|---|
+| LLM | `llama3.2:3b` via [Ollama](https://ollama.com) (local, CPU) |
+| Embeddings | `all-MiniLM-L6-v2` via SentenceTransformers (local, ~90 MB) |
+| Reranker | `cross-encoder/ms-marco-MiniLM-L-6-v2` (local, ~117 MB) |
+| Vector store | ChromaDB (persistent, cosine HNSW) |
+| BM25 | `bm25s` (persisted inverted index) |
+| Web | Next.js 16 + Auth.js + Prisma/SQLite |
+| API | FastAPI (SSE streaming), internal-only |
+| Deployment | Docker Compose · CI via GitHub Actions |
+
+## Results
+
+Hand-written, paraphrased eval set. Corpus: 216 documents → 2,864 chunks.
+Methodology and caveats: **[docs/EVALUATION.md](docs/EVALUATION.md)**.
+
+| Metric | Value | n | 95% CI |
+|---|---:|---:|:---:|
+| Hit-rate@5 (a chunk of the right policy in the top 5) | 78% | 36 | [64%, 92%] |
+| End-to-end success (hit **and** gate open) | 44% | 36 | [30%, 60%] |
+| False refusal (retrieved, but gate closed) | 36% | 36 | [22%, 52%] |
+| Reranker demotion (in pool, ranked out of top-5) | 17% | 36 | [8%, 32%] |
+| Retrieval miss (neither retriever had it) | 3% | 36 | [0%, 14%] |
+| Out-of-scope refusal | 70% | 40 | [55%, 82%] |
+
+**Retrieval is not the bottleneck** — 35 of 36 questions have the correct policy
+somewhere in the candidate pool. The refusal gate and the reranker account for
+essentially all of the failures.
+
+Per-stage ablation, hit-rate@5 (`data/eval/ablation_report.md`):
+
+| Mode | Hit-rate@5 | 95% CI |
+|---|---:|:---:|
+| `bm25_only` | 50% | [33%, 67%] |
+| `vector_only` | 78% | [64%, 92%] |
+| `hybrid_rrf` | 78% | [64%, 89%] |
+| `full_rerank` | 78% | [64%, 92%] |
+
+**Hybrid retrieval does not measurably beat dense retrieval alone here.** Vector,
+hybrid and reranked all land on the same number, and BM25 alone is 28 points
+behind. In the failure analysis, 7 failing questions had the answer only in the
+vector candidate list and **0** only in the BM25 list. On paraphrased queries over
+this corpus the lexical half is carrying its weight in latency, not in results.
+It is retained because it is nearly free (0.9 ms) and lexical matching is the
+plausible failure mode for exact policy-number or defined-term lookups, which this
+eval set does not probe — but that is a hypothesis, not a measurement.
+
+At these sample sizes the intervals are tens of points wide. Differences narrower
+than the intervals are not established, and nothing here should be read as a
+precise figure.
+
+Retrieval costs **3.2 s** per query on CPU, of which the cross-encoder is 98%
+(BM25 1.0 ms, vector 60 ms, RRF 0.2 ms, cross-encoder 3,091 ms). LLM generation is
+timed separately and dominates end-to-end. Full breakdown:
+`data/eval/latency_report.md`.
+
+## Quickstart
 
 ```bash
-# 1. Copy env (no keys needed)
-cp .env.example .env
-
-# 2. Add your policy documents (.pdf, .txt, .md) to:
-data/documents/
-
-# 3. Build and start (first run pulls llama3.2:1b ~1.3 GB)
-docker-compose up --build -d
-
-# 4. Index your documents (run once)
-docker-compose exec rag-app python scripts/ingest.py
-
-# 5. Open the UI
-# http://localhost:8501
+cp .env.example .env            # set API_SHARED_SECRET, or export ALLOW_UNAUTHENTICATED=1
+pip install -e ".[dev]" && ollama pull llama3.2:3b
+python -m scripts.ingest        # index data/documents/ (~10 min on CPU)
+python -m api.main &            # RAG service on 127.0.0.1:8000
+cd web && npm ci && npx prisma migrate dev && npm run dev   # UI on :3000
 ```
 
-## Quick Start (local Python)
+Docker: `docker compose up --build` (only the web app publishes a host port).
+Legacy Streamlit UI: `SERVICE=streamlit`, or `docker compose --profile streamlit up`.
 
-```bash
-pip install -r requirements.txt
-ollama pull llama3.2:1b
-python scripts/ingest.py
-streamlit run app/streamlit_app.py
-```
+## The bug that invalidated everything
 
-## Running Tests
+Chunks were sized at 1000 tokens of `cl100k_base` — OpenAI's tokenizer, which no
+model in this system uses. The embedder truncates at 256 WordPiece tokens, so most
+of every chunk was silently discarded before embedding and could never be
+retrieved. Nothing errored. Nothing warned. The index was just quietly wrong, and
+so was every number measured on it.
 
-```bash
-pytest tests/ -v
-```
+Fixing it (size chunks with the embedding model's own tokenizer; `Settings` now
+refuses to construct if `chunk_size` exceeds the embedder's usable context) moved
+end-to-end success from 28% to 44% — and **reversed both of this project's
+previously published "negative results"**:
 
-## Evaluation (RAGAS)
+| Claim, pre-fix | Post-fix reality |
+|---|---|
+| "The cross-encoder is net-negative for recall" | No longer negative — but the gain is inside the noise (78% vs 78% hit-rate@5) |
+| "The fitted gate threshold degenerates to τ ≈ 0" | It doesn't; τ is meaningful on every fold |
 
-```bash
-pip install ragas datasets
-```
+Both were artefacts. A cross-encoder scoring the first third of each chunk really
+does demote correct answers, and a signal that weak really does have nothing to
+threshold on — the measurements were faithfully reporting a broken pipeline. Note
+the correction cuts both ways: the reranker is no longer *harmful*, but that is
+not the same as *useful*, and the honest current answer is "we can't tell at this
+sample size". Every number here was regenerated rather than carried forward.
 
-```python
-from src.retrieval.pipeline import RetrievalPipeline
-from src.bm25.bm25_index import BM25Index
-from src.evaluation.synthetic_qa import generate_qa_pairs
-from src.evaluation.evaluator import run_evaluation
+## What still doesn't work
 
-pipeline = RetrievalPipeline()
-bm25 = BM25Index(); bm25.load()
-chunks = [(doc, meta, 1.0) for doc, meta in zip(bm25.documents, bm25.metadatas)]
-qa_pairs = generate_qa_pairs(chunks)
-scores = run_evaluation(qa_pairs, pipeline)
-print(scores)
-```
+- **Out-of-scope refusal is 70%, not 100%.** The earlier "100%" came from **6**
+  probes. On 40 harder ones — other universities' policies, external legislation,
+  plausible-sounding but non-existent York policies, injection attempts — the gate
+  answers about a third of questions it has no evidence for.
+- **BM25 contributes nothing measurable** on this eval set (see the ablation
+  above). Hybrid retrieval is a defensible default, not a demonstrated win.
+- **Fitting the cross-encoder threshold is worse than leaving it at 0.3**
+  (Youden J 0.048 vs 0.200). The *vector similarity* signal is the one that beats
+  the baseline (J 0.282). That's a lead, not a shipped change.
+- **Adaptive reranking is now indistinguishable from plain reranking** — identical
+  to three decimals. It adds a branch and a flag for no measured benefit, so it
+  stays default-off.
+- **Everything above has overlapping confidence intervals.** At n=36 / n=40 these
+  are directional readings, not settled facts.
 
-## Retrieval Ablation Benchmark
+## Limitations
 
-Proves whether each retrieval stage actually earns its place. Runs every query
-through the pipeline once and derives four configurations from the shared
-candidate pool (apples-to-apples), reporting Recall@k / MRR@k / nDCG@k plus a
-refusal-gate check.
+**Evaluation.** 36 in-scope + 40 out-of-scope questions — small, wide intervals,
+every figure an estimate. Ground truth is document-level, so the metric asks "did
+a chunk of the right policy surface?", not "did the best chunk surface?"; recall@k
+is capped by that label style and must not be compared across chunk sizes
+([docs/EVALUATION.md](docs/EVALUATION.md)).
 
-```bash
-python scripts/ingest.py                      # build the index first
-python scripts/build_eval_set.py --n 50       # generate known-item labels
-python scripts/ablation.py --ks 1 3 5 10      # write data/eval/ablation_report.md
-```
+**Auth.** No email verification (`emailVerified` is in the schema and never
+written) and no password reset. JWT sessions cannot be revoked server-side — a
+compromised token is valid until it expires (7 days).
 
-| Config | What it isolates |
-|--------|------------------|
-| `bm25_only` | lexical retrieval baseline |
-| `vector_only` | dense retrieval baseline |
-| `hybrid_rrf` | BM25 + Vector fused with RRF |
-| `full_rerank` | hybrid + cross-encoder reranking |
+**Operations.** Rate limiting and the inference cap are both in-process, so more
+than one web replica needs Redis. `TRUSTED_PROXY_DEPTH` defaults to 0, meaning
+`x-forwarded-for` is ignored — set it to the number of proxies you control or
+rate limiting keys on `"unknown"`. Single-process, single-model inference with no
+batching; concurrency is capped at 2 in-flight retrievals, past which the API
+returns 503.
 
-Metric definitions live in `src/evaluation/retrieval_metrics.py` (pure, unit-tested).
-Method: known-item retrieval — each question is generated from one chunk and that
-chunk is the ground-truth label. Caveat: LLM-generated questions share vocabulary
-with their source chunk, which somewhat flatters BM25.
+**Corpus.** Scanned PDFs are not OCR'd — pages with no extractable text are logged
+and skipped. RAGAS evaluation needs an OpenAI key and is the one part of the
+project that is not $0 / local; it is not installed by default.
 
-## Project Structure
+## Development
 
-```
-src/
-  config/        — Pydantic settings (.env driven)
-  ingestion/     — PDF / TXT / MD loaders with page-level metadata
-  chunking/      — Token-based chunker (heading-aware for .md files)
-  vectorstore/   — ChromaDB + SentenceTransformers embeddings
-  bm25/          — BM25Okapi index (rank_bm25, pickle-persisted)
-  retrieval/     — Hybrid pipeline + RRF fusion
-  reranker/      — Cross-encoder with sigmoid score calibration
-  llm/           — Query rewriter + answer generator (Ollama)
-  prompts/       — System + answer prompt templates
-  evaluation/    — RAGAS evaluator + synthetic QA generator
-  utils/         — JSON structured logger
+Tests, linting, and contribution workflow: **[CONTRIBUTING.md](CONTRIBUTING.md)**.
+Design rationale and the decisions that were reversed after measurement:
+**[DECISIONS.md](DECISIONS.md)**.
 
-app/
-  streamlit_app.py   — Chat UI with source citations and debug panel
+`src/` retrieval engine (chunking, bm25, vectorstore, retrieval, reranker, llm,
+evaluation) · `api/` internal FastAPI service · `web/` Next.js app, the only
+host-facing service · `app/` legacy Streamlit UI · `scripts/` ingestion and every
+benchmark · `data/eval/` labels, result JSONs, generated reports.
 
-scripts/
-  ingest.py      — CLI ingestion entrypoint
+The three places a plausible-looking change silently breaks the system:
+`src/chunking/chunker.py` (chunk length is denominated in the embedding model's
+tokenizer), `src/retrieval/scored.py` (score scales are not interchangeable), and
+`src/config/settings.py` (which enforces the first of those at startup).
 
-tests/           — pytest: chunking, RRF fusion, retrieval, refusal
-```
+## License
 
-## Key Design Decisions
-
-See [DECISIONS.md](DECISIONS.md) for full rationale.
-
-| Decision | Choice | Why |
-|---|---|---|
-| Hybrid retrieval | BM25 + ChromaDB | BM25 = exact keywords; vector = semantics |
-| Fusion | RRF (k=60) | Score-scale-agnostic; no calibration needed |
-| Reranker score | logit → sigmoid | Maps unbounded logit to calibrated [0,1] probability |
-| LLM | llama3.2:1b via Ollama | Zero cost, fully local |
-| Refusal gate | relevance probability < 0.3 | Calibrated threshold on sigmoid output |
-| Query rewriting | Off by default | Adds one LLM call; toggle in sidebar |
-
-## Performance Notes
-
-- **Dominant latency:** cross-encoder on CPU (~0.5–2s) + LLM generation (~5–20s on CPU with 1b model)
-- **Embeddings:** ~50ms per query on CPU
-- **BM25 + ChromaDB lookup:** negligible at corpus sizes up to ~10k chunks
+MIT — see [LICENSE](LICENSE). The York University policy documents under
+`data/documents/` are York's property and are not covered by it.

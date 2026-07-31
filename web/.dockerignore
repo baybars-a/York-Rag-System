@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+.env
+.env.local
+*.db
+*.db-journal
+.git
+.claude
+.agents
+.windsurf
+__tests__
+itest
+*.tsbuildinfo

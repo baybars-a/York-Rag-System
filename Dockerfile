@@ -11,42 +11,54 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --user -r requirements.txt
 
 # Pre-download HuggingFace models into the image so containers start instantly.
-# all-MiniLM-L6-v2  (~90 MB)  — embedding model
+# all-MiniLM-L6-v2  (~90 MB)  — embedding model (and the chunker's tokenizer)
 # ms-marco-MiniLM-L-6-v2 (~117 MB) — cross-encoder reranker
 RUN python -c "\
 from sentence_transformers import SentenceTransformer, CrossEncoder; \
+from transformers import AutoTokenizer; \
 SentenceTransformer('all-MiniLM-L6-v2'); \
+AutoTokenizer.from_pretrained('sentence-transformers/all-MiniLM-L6-v2'); \
 CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2'); \
 print('Models cached.')"
 
 # ── Stage 2: Runtime ────────────────────────────────────────────────────────
 FROM python:3.11-slim AS runtime
 
-WORKDIR /app
-
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Python packages
-COPY --from=builder /root/.local /root/.local
-# HuggingFace model cache (so no download at runtime)
-COPY --from=builder /root/.cache/huggingface /root/.cache/huggingface
+# Run as an unprivileged user: a container process that only reads a corpus and
+# serves HTTP has no reason to be able to write outside its own data directory.
+RUN groupadd -r raguser && useradd -r -g raguser -m -d /home/raguser raguser
 
-ENV PATH=/root/.local/bin:$PATH
+WORKDIR /app
+
+# Python packages and the HuggingFace model cache, owned by the runtime user.
+COPY --from=builder --chown=raguser:raguser /root/.local /home/raguser/.local
+COPY --from=builder --chown=raguser:raguser /root/.cache/huggingface /home/raguser/.cache/huggingface
+
+ENV PATH=/home/raguser/.local/bin:$PATH
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/app
+ENV HF_HOME=/home/raguser/.cache/huggingface
 
 # Application code
-COPY src/       ./src/
-COPY app/       ./app/
-COPY scripts/   ./scripts/
-COPY docker-entrypoint.sh ./docker-entrypoint.sh
+COPY --chown=raguser:raguser src/       ./src/
+COPY --chown=raguser:raguser api/       ./api/
+COPY --chown=raguser:raguser app/       ./app/
+COPY --chown=raguser:raguser scripts/   ./scripts/
+COPY --chown=raguser:raguser docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x docker-entrypoint.sh
 
 # Persistent data directories (overridden by volumes in compose)
-RUN mkdir -p data/documents data/chroma_db data/bm25_index
+RUN mkdir -p data/documents data/chroma_db data/bm25_index \
+    && chown -R raguser:raguser /app
 
-EXPOSE 8501
+USER raguser
+
+# SERVICE=api (default) → FastAPI on 8000; SERVICE=streamlit → Streamlit on 8501.
+ENV SERVICE=api
+EXPOSE 8000 8501
 
 ENTRYPOINT ["./docker-entrypoint.sh"]

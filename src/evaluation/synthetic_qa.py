@@ -2,9 +2,11 @@
 Generates synthetic QA pairs for RAGAS evaluation.
 Mix of: direct lookup, multi-hop policy, adversarial, out-of-scope.
 """
+from __future__ import annotations
+
 import json
 import random
-from typing import List, Dict, Any
+from typing import Any
 
 from openai import OpenAI
 
@@ -34,7 +36,7 @@ EXCERPT:
 JSON array:"""
 
 
-def _parse_json_pairs(content: str) -> List[Dict[str, str]]:
+def _parse_json_pairs(content: str) -> list[dict[str, str]]:
     """Robustly parse JSON from model output that may contain extra text."""
     content = content.strip()
     # Find the first [ and last ] to isolate the array
@@ -52,13 +54,14 @@ def _parse_json_pairs(content: str) -> List[Dict[str, str]]:
 
 
 def generate_qa_pairs(
-    chunks: List[Any], n_per_chunk: int = 2, max_chunks: int = 30
-) -> List[Dict[str, str]]:
+    chunks: list[Any], n_per_chunk: int = 2, max_chunks: int = 30
+) -> list[dict[str, str]]:
     sampled = random.sample(chunks, min(max_chunks, len(chunks)))
-    pairs: List[Dict[str, str]] = []
+    pairs: list[dict[str, str]] = []
 
     for chunk in sampled:
-        text = chunk[0] if isinstance(chunk, tuple) else chunk.page_content
+        # ScoredChunk carries `.text`; a raw ingestion Chunk carries `.page_content`.
+        text = getattr(chunk, "text", None) or chunk.page_content
         try:
             resp = _client.chat.completions.create(
                 model=settings.llm_model,

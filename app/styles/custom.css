@@ -1,26 +1,219 @@
-/* UniQ RAG — Custom Styles */
+/* ============================================================================
+   York University — Policy Assistant
+   Institutional red/black/white identity. Signature: policy-record cards.
+   Fonts load from Google Fonts when online and degrade to system stacks.
+   ========================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@500;600;700;800&family=Public+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap');
 
-/* Chat bubbles */
-.stChatMessage {
-    border-radius: 12px;
-    margin-bottom: 0.5rem;
+:root {
+    --york-red:      #E31837;   /* brand */
+    --york-red-deep: #B01228;   /* hover / headings accent */
+    --york-red-tint: #FBEAEC;   /* user bubble / soft fills */
+    --ink:           #1A1A1A;
+    --slate:         #5A5F66;   /* secondary text */
+    --slate-soft:    #8A9099;
+    --canvas:        #F6F5F3;   /* warm neutral */
+    --surface:       #FFFFFF;
+    --hairline:      #E4E2DE;
+    --notice:        #4A5A72;   /* refusal keyline — calm, not alarmist */
+
+    --font-display: 'Libre Franklin', 'Franklin Gothic Medium', 'Arial Narrow', sans-serif;
+    --font-body:    'Public Sans', -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --font-mono:    'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+
+    --radius: 10px;
+    --shadow: 0 1px 2px rgba(26,26,26,.04), 0 6px 20px rgba(26,26,26,.05);
 }
 
-/* Warning box for refusals */
-.stAlert {
-    border-left: 4px solid #f0ad4e;
+/* ── Canvas & typography base ──────────────────────────────────────────── */
+.stApp { background: var(--canvas); }
+
+html, body, .stApp, [data-testid="stMarkdownContainer"], p, li, label, span {
+    font-family: var(--font-body);
+    color: var(--ink);
+}
+.block-container { max-width: 860px; padding-top: 2.4rem; }
+
+h1, h2, h3, h4 { font-family: var(--font-display); color: var(--ink); letter-spacing: -0.01em; }
+h1 { font-weight: 800; }
+h2 { font-weight: 700; }
+
+/* Thin York-red band pinned to the very top of the app — institutional masthead cue */
+[data-testid="stHeader"] {
+    background: transparent;
+    border-top: 4px solid var(--york-red);
 }
 
-/* Source expander */
-.streamlit-expanderHeader {
-    font-weight: 600;
+/* ── Branded masthead (rendered from streamlit_app.py) ─────────────────── */
+.york-masthead { margin: 0 0 1.6rem; }
+.york-masthead .eyebrow {
+    font-family: var(--font-display);
+    font-weight: 700; font-size: .72rem; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--york-red);
+    display: inline-flex; align-items: center; gap: .55rem;
+}
+.york-masthead .eyebrow::before {
+    content: ""; width: 22px; height: 3px; background: var(--york-red); display: inline-block;
+}
+.york-masthead h1 {
+    font-size: 2.35rem; line-height: 1.05; margin: .5rem 0 .5rem;
+    font-weight: 800;
+}
+.york-masthead .lede { color: var(--slate); font-size: 1.02rem; max-width: 62ch; }
+.york-masthead .rule {
+    height: 1px; background: var(--hairline); margin-top: 1.2rem;
 }
 
-/* Sidebar history buttons */
-.stSidebar .stButton button {
-    text-align: left;
-    font-size: 0.85rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+/* ── Sidebar ───────────────────────────────────────────────────────────── */
+[data-testid="stSidebar"] {
+    background: var(--surface);
+    border-right: 1px solid var(--hairline);
+}
+[data-testid="stSidebar"] h1 {
+    font-size: 1.15rem; color: var(--york-red); font-weight: 800; letter-spacing: .01em;
+}
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] { color: var(--slate); }
+[data-testid="stSidebar"] .stButton button {
+    text-align: left; font-size: .84rem; font-family: var(--font-body);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: transparent; border: 1px solid var(--hairline); color: var(--ink);
+    border-radius: 8px;
+}
+[data-testid="stSidebar"] .stButton button:hover {
+    border-color: var(--york-red); color: var(--york-red-deep); background: var(--york-red-tint);
+}
+
+/* ── Chat messages ─────────────────────────────────────────────────────── */
+[data-testid="stChatMessage"] {
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: .35rem .35rem .35rem .15rem;
+    margin-bottom: .9rem;
+}
+/* User turn: warm red tint + brand keyline (needs :has — modern browsers) */
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+    background: var(--york-red-tint);
+    border-color: #F1C9CF;
+    border-left: 3px solid var(--york-red);
+    box-shadow: none;
+}
+/* Assistant turn: no bubble — the response reads as prose on the canvas (Claude pattern) */
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {
+    background: transparent; border: none; box-shadow: none; padding-left: .1rem;
+}
+/* Hide avatars entirely for the clean, chrome-light structure */
+[data-testid="stChatMessageAvatarUser"],
+[data-testid="stChatMessageAvatarAssistant"] { display: none; }
+
+/* ── Grounding badge (surfaces the honest-refusal behaviour) ───────────── */
+.york-badge {
+    display: inline-flex; align-items: center; gap: .45rem;
+    font-family: var(--font-mono); font-size: .72rem;
+    padding: .18rem .6rem .18rem .5rem; border-radius: 999px; margin-bottom: .55rem;
+}
+.york-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; }
+.york-badge--ok   { background: var(--york-red-tint); color: var(--york-red-deep); }
+.york-badge--ok::before   { background: var(--york-red); }
+.york-badge--none { background: #FBF3E3; color: #8A6D1B; }
+.york-badge--none::before { background: #C79A2E; }
+
+/* ── Empty-state hero + starter-prompt cards ───────────────────────────── */
+.empty-hero { text-align: center; margin: 1.4rem 0 1.1rem; }
+.empty-hero h2 { font-family: var(--font-display); font-weight: 800; font-size: 1.7rem; margin: 0 0 .3rem; }
+.empty-hero p { color: var(--slate); margin: 0; }
+
+/* Starter prompts are the only buttons in the main column → card treatment */
+[data-testid="stMain"] .stButton button {
+    text-align: left; white-space: normal; height: 100%;
+    padding: .85rem 1rem; border-radius: 10px;
+    border: 1px solid var(--hairline); background: var(--surface); color: var(--ink);
+    font-family: var(--font-body); font-weight: 500; line-height: 1.35;
+    box-shadow: var(--shadow);
+}
+[data-testid="stMain"] .stButton button:hover {
+    border-color: var(--york-red); color: var(--york-red-deep); background: var(--york-red-tint);
+}
+
+/* ── Policy-source cards (the signature element) ───────────────────────── */
+.policy-source {
+    border: 1px solid var(--hairline);
+    border-left: 3px solid var(--york-red);
+    border-radius: 8px;
+    background: var(--surface);
+    padding: .8rem 1rem;
+    margin: .55rem 0;
+}
+.policy-source__eyebrow {
+    font-family: var(--font-display);
+    font-size: .66rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase;
+    color: var(--slate-soft);
+    display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+}
+.policy-source__chip {
+    font-family: var(--font-mono); font-size: .68rem; letter-spacing: 0;
+    color: #fff; background: var(--york-red);
+    padding: .1rem .45rem; border-radius: 999px; text-transform: none;
+}
+.policy-source__chip.is-low { background: var(--slate); }
+.policy-source__title {
+    font-family: var(--font-display); font-weight: 700; font-size: .98rem;
+    color: var(--ink); margin: .35rem 0 .1rem; word-break: break-word;
+}
+.policy-source__meta { font-family: var(--font-mono); font-size: .74rem; color: var(--slate); }
+.policy-source__preview { font-size: .86rem; color: var(--slate); margin: .5rem 0 0; line-height: 1.5; }
+
+/* ── Expander (Sources / Debug) ────────────────────────────────────────── */
+[data-testid="stExpander"] {
+    border: 1px solid var(--hairline); border-radius: var(--radius);
+    background: var(--surface); overflow: hidden;
+}
+[data-testid="stExpander"] summary { font-family: var(--font-display); font-weight: 600; color: var(--ink); }
+[data-testid="stExpander"] summary:hover { color: var(--york-red-deep); }
+
+/* ── Refusal notice: calm slate, not an error ──────────────────────────── */
+[data-testid="stAlert"] {
+    border: 1px solid var(--hairline);
+    border-left: 4px solid var(--notice);
+    background: #F4F6F9;
+    border-radius: 8px;
+    color: var(--ink);
+}
+
+/* ── Buttons (primary actions) ─────────────────────────────────────────── */
+.stButton button[kind="primary"], .stButton button[data-testid="baseButton-primary"] {
+    background: var(--york-red); border: 1px solid var(--york-red); color: #fff;
+    font-weight: 600; border-radius: 8px;
+}
+.stButton button[kind="primary"]:hover { background: var(--york-red-deep); border-color: var(--york-red-deep); }
+
+/* ── Chat input: red focus ring ────────────────────────────────────────── */
+[data-testid="stChatInput"] { border-radius: 12px; }
+[data-testid="stChatInput"]:focus-within {
+    border-color: var(--york-red) !important;
+    box-shadow: 0 0 0 3px rgba(227,24,55,.15) !important;
+}
+
+/* ── Debug dataframe ───────────────────────────────────────────────────── */
+[data-testid="stDataFrame"] { border: 1px solid var(--hairline); border-radius: 8px; }
+[data-testid="stDataFrame"] * { font-family: var(--font-mono); font-size: .8rem; }
+
+code, kbd { font-family: var(--font-mono); }
+
+/* ── Accessibility: visible focus, reduced motion ──────────────────────── */
+:focus-visible { outline: 2px solid var(--york-red); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+    * { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}
+
+/* ── Scrollbar ─────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #D8D5D0; border-radius: 6px; border: 2px solid var(--canvas); }
+::-webkit-scrollbar-thumb:hover { background: var(--slate-soft); }
+
+/* ── Mobile ────────────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+    .block-container { padding-top: 1.6rem; }
+    .york-masthead h1 { font-size: 1.9rem; }
 }

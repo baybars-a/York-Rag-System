@@ -1,0 +1,125 @@
+{
+  "k": 5,
+  "gate": {
+    "n_in_scope": 36,
+    "n_out_of_scope": 40,
+    "baseline_ce_fixed_0.3": {
+      "in_scope_answer_rate": 0.5,
+      "out_of_scope_refusal_rate": 0.7,
+      "balanced_accuracy": 0.6,
+      "youden_j": 0.19999999999999996,
+      "in_scope_ci": [
+        0.34474325409626827,
+        0.6552567459037317
+      ],
+      "out_of_scope_ci": [
+        0.5456998118185507,
+        0.8192515477025347
+      ]
+    },
+    "fitted_ce_top1": {
+      "in_scope_answer_rate": 0.5555555555555556,
+      "out_of_scope_refusal_rate": 0.49206349206349204,
+      "balanced_accuracy": 0.5238095238095238,
+      "youden_j": 0.047619047619047616,
+      "fold_params": [
+        0.003,
+        0.075,
+        0.075,
+        0.003,
+        0.94,
+        0.075
+      ],
+      "degenerate": false
+    },
+    "fitted_vec_top1": {
+      "in_scope_answer_rate": 0.5277777777777778,
+      "out_of_scope_refusal_rate": 0.753968253968254,
+      "balanced_accuracy": 0.6408730158730158,
+      "youden_j": 0.28174603174603174,
+      "fold_params": [
+        0.563,
+        0.543,
+        0.543,
+        0.589,
+        0.618,
+        0.512
+      ],
+      "degenerate": false
+    },
+    "fitted_or_rule": {
+      "in_scope_answer_rate": 0.5277777777777778,
+      "out_of_scope_refusal_rate": 0.7301587301587301,
+      "balanced_accuracy": 0.628968253968254,
+      "youden_j": 0.25793650793650796,
+      "fold_params": [
+        [
+          0.952,
+          0.563
+        ],
+        [
+          0.957,
+          0.543
+        ],
+        [
+          0.861,
+          0.543
+        ],
+        [
+          0.952,
+          0.589
+        ],
+        [
+          0.952,
+          0.618
+        ],
+        [
+          0.952,
+          0.512
+        ]
+      ],
+      "degenerate": false
+    }
+  },
+  "adaptive": {
+    "n_in_scope": 36,
+    "rrf_only": {
+      "recall@k": 0.16852146282234898,
+      "recall_ci": [
+        0.1173,
+        0.2249
+      ],
+      "hit_rate@k": 0.7777777777777778
+    },
+    "full_rerank": {
+      "recall@k": 0.22395018493948032,
+      "recall_ci": [
+        0.1609,
+        0.2913
+      ],
+      "hit_rate@k": 0.8055555555555556
+    },
+    "adaptive": {
+      "recall@k": 0.22395018493948032,
+      "recall_ci": [
+        0.1708,
+        0.2887
+      ],
+      "hit_rate@k": 0.8055555555555556,
+      "fold_trust_thresholds": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "_reranker_skippable_on_agreement": {
+      "count": 4,
+      "of_total": 76,
+      "pct": 0.053,
+      "rrf_skip_threshold": 0.0328
+    }
+  }
+}

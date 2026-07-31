@@ -1,0 +1,20 @@
+# Default owner for everything in the repo.
+*                       @baybars-a
+
+# Retrieval correctness: chunk sizing, score types, and the refusal gate are the
+# places where a plausible-looking change silently degrades the whole system.
+/src/chunking/          @baybars-a
+/src/retrieval/         @baybars-a
+/src/llm/generator.py   @baybars-a
+/src/config/settings.py @baybars-a
+
+# Published numbers must be regenerated, not edited by hand.
+/data/eval/             @baybars-a
+/scripts/               @baybars-a
+
+# Security-sensitive surfaces.
+/api/main.py            @baybars-a
+/web/auth.ts            @baybars-a
+/web/app/actions/       @baybars-a
+/web/lib/request.ts     @baybars-a
+/web/next.config.ts     @baybars-a

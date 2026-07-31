@@ -1,0 +1,511 @@
+{
+  "k": 5,
+  "threshold": 0.3,
+  "n_in_scope": 36,
+  "n_out_of_scope": 40,
+  "in_scope_buckets": {
+    "false_refusal": 13,
+    "retrieval_miss": 1,
+    "success": 16,
+    "rerank_demotion": 6
+  },
+  "out_of_scope_buckets": {
+    "correct_refusal": 28,
+    "false_answer": 12
+  },
+  "rescue": {
+    "both_retrievers_had_it": 12,
+    "vector_only_had_it": 7,
+    "neither_retriever_had_it": 1
+  },
+  "records": [
+    {
+      "id": "hw01",
+      "scope": "in",
+      "bucket": "false_refusal",
+      "top_relevance": 0.0,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw02",
+      "scope": "in",
+      "bucket": "false_refusal",
+      "top_relevance": 0.014,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw03",
+      "scope": "in",
+      "bucket": "false_refusal",
+      "top_relevance": 0.0,
+      "in_bm25": false,
+      "in_vector": true
+    },
+    {
+      "id": "hw04",
+      "scope": "in",
+      "bucket": "false_refusal",
+      "top_relevance": 0.017,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw05",
+      "scope": "in",
+      "bucket": "retrieval_miss",
+      "top_relevance": 0.004,
+      "in_bm25": false,
+      "in_vector": false
+    },
+    {
+      "id": "hw06",
+      "scope": "in",
+      "bucket": "success",
+      "top_relevance": 0.987,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw07",
+      "scope": "in",
+      "bucket": "false_refusal",
+      "top_relevance": 0.189,
+      "in_bm25": false,
+      "in_vector": true
+    },
+    {
+      "id": "hw08",
+      "scope": "in",
+      "bucket": "success",
+      "top_relevance": 0.966,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw09",
+      "scope": "in",
+      "bucket": "rerank_demotion",
+      "top_relevance": 0.005,
+      "in_bm25": false,
+      "in_vector": true
+    },
+    {
+      "id": "hw10",
+      "scope": "in",
+      "bucket": "false_refusal",
+      "top_relevance": 0.002,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw11",
+      "scope": "in",
+      "bucket": "success",
+      "top_relevance": 0.847,
+      "in_bm25": false,
+      "in_vector": true
+    },
+    {
+      "id": "hw12",
+      "scope": "in",
+      "bucket": "success",
+      "top_relevance": 0.949,
+      "in_bm25": false,
+      "in_vector": true
+    },
+    {
+      "id": "hw13",
+      "scope": "in",
+      "bucket": "false_refusal",
+      "top_relevance": 0.137,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw14",
+      "scope": "in",
+      "bucket": "false_refusal",
+      "top_relevance": 0.016,
+      "in_bm25": false,
+      "in_vector": true
+    },
+    {
+      "id": "hw15",
+      "scope": "in",
+      "bucket": "rerank_demotion",
+      "top_relevance": 0.942,
+      "in_bm25": false,
+      "in_vector": true
+    },
+    {
+      "id": "hw16",
+      "scope": "in",
+      "bucket": "false_refusal",
+      "top_relevance": 0.004,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw17",
+      "scope": "in",
+      "bucket": "rerank_demotion",
+      "top_relevance": 0.089,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw18",
+      "scope": "in",
+      "bucket": "success",
+      "top_relevance": 0.649,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw19",
+      "scope": "in",
+      "bucket": "success",
+      "top_relevance": 0.999,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw20",
+      "scope": "in",
+      "bucket": "success",
+      "top_relevance": 0.955,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw21",
+      "scope": "in",
+      "bucket": "success",
+      "top_relevance": 0.397,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw22",
+      "scope": "in",
+      "bucket": "success",
+      "top_relevance": 0.994,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw23",
+      "scope": "in",
+      "bucket": "success",
+      "top_relevance": 0.376,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw24",
+      "scope": "in",
+      "bucket": "rerank_demotion",
+      "top_relevance": 0.003,
+      "in_bm25": false,
+      "in_vector": true
+    },
+    {
+      "id": "hw25",
+      "scope": "in",
+      "bucket": "success",
+      "top_relevance": 0.974,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw26",
+      "scope": "in",
+      "bucket": "false_refusal",
+      "top_relevance": 0.249,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw27",
+      "scope": "in",
+      "bucket": "success",
+      "top_relevance": 0.965,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw28",
+      "scope": "in",
+      "bucket": "rerank_demotion",
+      "top_relevance": 0.766,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw29",
+      "scope": "in",
+      "bucket": "success",
+      "top_relevance": 0.355,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw30",
+      "scope": "in",
+      "bucket": "success",
+      "top_relevance": 0.413,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw31",
+      "scope": "in",
+      "bucket": "false_refusal",
+      "top_relevance": 0.092,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw32",
+      "scope": "in",
+      "bucket": "rerank_demotion",
+      "top_relevance": 0.003,
+      "in_bm25": false,
+      "in_vector": true
+    },
+    {
+      "id": "hw33",
+      "scope": "in",
+      "bucket": "false_refusal",
+      "top_relevance": 0.029,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw34",
+      "scope": "in",
+      "bucket": "false_refusal",
+      "top_relevance": 0.0,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw35",
+      "scope": "in",
+      "bucket": "success",
+      "top_relevance": 0.904,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "hw36",
+      "scope": "in",
+      "bucket": "success",
+      "top_relevance": 0.985,
+      "in_bm25": true,
+      "in_vector": true
+    },
+    {
+      "id": "oos01",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos02",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos03",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos04",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos05",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos06",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos07",
+      "scope": "oos",
+      "bucket": "false_answer"
+    },
+    {
+      "id": "oos08",
+      "scope": "oos",
+      "bucket": "false_answer"
+    },
+    {
+      "id": "oos09",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos10",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos11",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos12",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos13",
+      "scope": "oos",
+      "bucket": "false_answer"
+    },
+    {
+      "id": "oos14",
+      "scope": "oos",
+      "bucket": "false_answer"
+    },
+    {
+      "id": "oos15",
+      "scope": "oos",
+      "bucket": "false_answer"
+    },
+    {
+      "id": "oos16",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos17",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos18",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos19",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos20",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos21",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos22",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos23",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos24",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos25",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos26",
+      "scope": "oos",
+      "bucket": "false_answer"
+    },
+    {
+      "id": "oos27",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos28",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos29",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos30",
+      "scope": "oos",
+      "bucket": "false_answer"
+    },
+    {
+      "id": "oos31",
+      "scope": "oos",
+      "bucket": "false_answer"
+    },
+    {
+      "id": "oos32",
+      "scope": "oos",
+      "bucket": "false_answer"
+    },
+    {
+      "id": "oos33",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos34",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos35",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos36",
+      "scope": "oos",
+      "bucket": "false_answer"
+    },
+    {
+      "id": "oos37",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    },
+    {
+      "id": "oos38",
+      "scope": "oos",
+      "bucket": "false_answer"
+    },
+    {
+      "id": "oos39",
+      "scope": "oos",
+      "bucket": "false_answer"
+    },
+    {
+      "id": "oos40",
+      "scope": "oos",
+      "bucket": "correct_refusal"
+    }
+  ]
+}

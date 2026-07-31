@@ -1,0 +1,32 @@
+{
+  "bm25": {
+    "avg_ms": 0.96,
+    "median_ms": 0.95,
+    "p95_ms": 1.25,
+    "n": 30
+  },
+  "vector": {
+    "avg_ms": 59.87,
+    "median_ms": 56.61,
+    "p95_ms": 70.66,
+    "n": 30
+  },
+  "rrf_fusion": {
+    "avg_ms": 0.21,
+    "median_ms": 0.21,
+    "p95_ms": 0.23,
+    "n": 30
+  },
+  "cross_encoder": {
+    "avg_ms": 3090.5,
+    "median_ms": 3107.97,
+    "p95_ms": 3498.58,
+    "n": 30
+  },
+  "retrieval_total": {
+    "avg_ms": 3151.62,
+    "median_ms": 3165.4,
+    "p95_ms": 3550.29,
+    "n": 30
+  }
+}

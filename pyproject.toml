@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uniqna"
+version = "0.2.0"
+description = "Hybrid BM25 + dense retrieval RAG assistant over university policy documents"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "python-dotenv==1.2.2",
+    "pydantic==2.12.5",
+    "pydantic-settings==2.13.1",
+    "chromadb==1.5.9",
+    "openai==2.38.0",
+    "pypdf==6.7.3",
+    "bm25s==0.3.10",
+    "PyStemmer==3.1.0",
+    "sentence-transformers==5.5.1",
+    "transformers==5.9.0",
+    "torch==2.6.0",
+    "numpy==2.4.0",
+    "scipy==1.17.0",
+    "streamlit==1.54.0",
+    "fastapi==0.124.4",
+    "uvicorn[standard]==0.33.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.0.2",
+    "pytest-mock==3.15.1",
+    "pytest-timeout==2.4.0",
+    "matplotlib==3.10.8",
+    "ruff==0.15.5",
+    "mypy==2.3.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["src*", "api*", "app*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+# pycodestyle errors/warnings, pyflakes, import order, bugbear, pyupgrade,
+# naming, and bandit-style security checks.
+select = ["E", "W", "F", "I", "B", "UP", "N", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests legitimately use bare `assert`, and S108 fires on fake /tmp paths that
+# are only ever metadata values — nothing is written there.
+"tests/**" = ["S101", "S108"]
+"scripts/**" = ["S101"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "integration: tests that require a live Ollama server (deselected in CI)",
+]

@@ -1,11 +1,17 @@
+# The full shipped system: Ollama → FastAPI RAG service → Next.js web app.
+# Only the web app publishes a host port; everything behind it is reachable only
+# on the internal compose network.
 services:
 
   # ── Ollama — local LLM server ────────────────────────────────────────────
   ollama:
     image: ollama/ollama:latest
     container_name: uniqna_ollama
-    ports:
-      - "11434:11434"
+    # NOT published to the host. Ollama has no authentication whatsoever, so a
+    # host port binding exposes arbitrary model execution to anything that can
+    # reach this machine.
+    expose:
+      - "11434"
     volumes:
       - ollama_models:/root/.ollama   # models persist across rebuilds
     restart: unless-stopped
@@ -15,13 +21,72 @@ services:
       timeout: 5s
       retries: 12   # allow ~2 min for first cold start
 
-  # ── RAG app — Streamlit UI + backend ────────────────────────────────────
-  rag-app:
+  # ── RAG service — FastAPI over the retrieval pipeline ────────────────────
+  api:
     build:
       context: .
       dockerfile: Dockerfile
       target: runtime
-    container_name: uniqna_app
+    container_name: uniqna_api
+    depends_on:
+      ollama:
+        condition: service_healthy
+    expose:
+      - "8000"
+    env_file:
+      - .env
+    environment:
+      - SERVICE=api
+      # Talk to the ollama service, not localhost
+      - OLLAMA_HOST=http://ollama:11434
+      # Required — the service exits at startup if this is empty.
+      - API_SHARED_SECRET=${API_SHARED_SECRET:?set API_SHARED_SECRET in .env}
+    volumes:
+      - chroma_data:/app/data/chroma_db
+      - bm25_data:/app/data/bm25_index
+      - ./data/documents:/app/data/documents:ro
+    restart: unless-stopped
+    healthcheck:
+      # /health returns 503 until the index is loaded.
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ── Web — Next.js app (the only host-facing service) ─────────────────────
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: uniqna_web
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - RAG_API_URL=http://api:8000
+      - API_SHARED_SECRET=${API_SHARED_SECRET:?set API_SHARED_SECRET in .env}
+      - AUTH_SECRET=${AUTH_SECRET:?set AUTH_SECRET in .env}
+      # Set explicitly because trustHost is disabled in production.
+      - AUTH_URL=${AUTH_URL:-http://localhost:3000}
+      - DATABASE_URL=file:/data/app.db
+      # Number of reverse proxies in front of this app; 0 means don't trust XFF.
+      - TRUSTED_PROXY_DEPTH=${TRUSTED_PROXY_DEPTH:-0}
+    volumes:
+      - web_data:/data
+    restart: unless-stopped
+
+  # ── Legacy Streamlit UI — opt in with `--profile streamlit` ──────────────
+  streamlit:
+    profiles: ["streamlit"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: uniqna_streamlit
     depends_on:
       ollama:
         condition: service_healthy
@@ -30,20 +95,16 @@ services:
     env_file:
       - .env
     environment:
-      # Override so the app talks to the ollama service, not localhost
+      - SERVICE=streamlit
       - OLLAMA_HOST=http://ollama:11434
     volumes:
       - chroma_data:/app/data/chroma_db
       - bm25_data:/app/data/bm25_index
       - ./data/documents:/app/data/documents:ro
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-sf", "http://localhost:8501/_stcore/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
 
 volumes:
   chroma_data:
   bm25_data:
   ollama_models:
+  web_data:

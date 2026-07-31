@@ -1,39 +1,52 @@
-# Core
-python-dotenv>=1.0.0
-pydantic>=2.0.0
-pydantic-settings>=2.0.0
+# Direct dependencies, pinned to the versions this project is developed and
+# tested against. `requirements-lock.txt` pins the full transitive closure.
 
-# LangChain (core only — no OpenAI plugin needed)
-langchain>=0.2.0
-langchain-community>=0.2.0
-langchain-core>=0.2.0
+# Core
+python-dotenv==1.2.2
+pydantic==2.12.5
+pydantic-settings==2.13.1
 
 # Vector store
-chromadb>=0.5.0
+chromadb==1.5.9
 
 # OpenAI-compatible client (used to talk to Ollama's /v1 endpoint — free)
-openai>=1.0.0
+openai==2.38.0
 
 # PDF processing
-pypdf>=4.0.0
+pypdf==6.7.3
 
-# BM25
-rank-bm25>=0.2.2
+# BM25 — inverted index with persisted postings (bm25s), not O(N) dense scoring
+bm25s==0.3.10
+PyStemmer==3.1.0
 
-# Local embeddings + cross-encoder reranker (both use SentenceTransformers)
-sentence-transformers>=3.0.0
-torch>=2.0.0
+# Local embeddings + cross-encoder reranker (both use SentenceTransformers).
+# `transformers` is also used directly: the chunker sizes chunks with the
+# embedding model's own WordPiece tokenizer.
+sentence-transformers==5.5.1
+transformers==5.9.0
+torch==2.6.0
 
-# Tokenization
-tiktoken>=0.7.0
+# Statistics for evaluation confidence intervals
+numpy==2.4.0
+scipy==1.17.0
 
-# Streamlit UI
-streamlit>=1.36.0
+# Streamlit UI (legacy — retired once the Next.js app reaches parity)
+streamlit==1.54.0
+
+# API layer (serves the Next.js frontend)
+fastapi==0.124.4
+uvicorn[standard]==0.33.0
 
 # Testing
-pytest>=8.0.0
-pytest-mock>=3.12.0
+pytest==9.0.2
+pytest-mock==3.15.1
+pytest-timeout==2.4.0
 
-# Evaluation (optional — install separately if needed)
-# ragas>=0.1.13
-# datasets>=2.0.0
+# Benchmark plots
+matplotlib==3.10.8
+
+# Evaluation (optional — RAGAS defaults to OpenAI for its judge LLM, so it is
+# NOT part of the "$0, no API keys" default workflow. Install separately:
+#   pip install ragas datasets
+# ragas==0.1.13
+# datasets==2.0.0

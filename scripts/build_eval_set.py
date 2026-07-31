@@ -19,26 +19,24 @@ Known limitations (state these in any writeup):
   * Out-of-scope queries are appended separately to probe refusal, not ranking.
 
 Usage:
-    python scripts/build_eval_set.py --n 50 --out data/eval/qa_eval.json
+    python -m scripts.build_eval_set --n 50 --out data/eval/qa_eval.json
 """
+
 import argparse
 import json
 import os
 import random
 import sys
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-
 from dotenv import load_dotenv
-
-load_dotenv()
-
 from openai import OpenAI
 
-from src.ingestion.document_loader import load_documents
 from src.chunking.chunker import chunk_documents
 from src.config.settings import settings
+from src.ingestion.document_loader import load_documents
 from src.utils.logger import get_logger
+
+load_dotenv()
 
 logger = get_logger("build_eval_set")
 

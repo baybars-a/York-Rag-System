@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+/* Dark mode driven by a .dark class on <html> (set by ThemeToggle, no-flash script) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── Design tokens ─────────────────────────────────────────────────────────
+   Warm-editorial. York red is a scalpel: active states, the logo, the grounded
+   dot. Never a fill. Depth from spacing + type, not shadow. */
+:root {
+  --bg: #faf8f5;
+  --surface: #ffffff;
+  --surface-sunk: #f1eee8;
+  --line: #e7e2d9;
+  --ink: #26241f;
+  --ink-soft: #6b655c;
+  --ink-faint: #9a9488;
+  --york: #e31837;
+  --york-ink: #b01228;
+  --terracotta: #c0603f;
+  --grounded: #4c7a54;
+  --caution: #b4832a;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-soft: 0 1px 2px rgba(43, 42, 39, 0.04), 0 8px 24px rgba(43, 42, 39, 0.06);
+  --measure: 68ch;
+}
+
+.dark {
+  --bg: #211f1b;
+  --surface: #2a2823;
+  --surface-sunk: #332f28;
+  --line: #3d392f;
+  --ink: #ede8de;
+  --ink-soft: #a69f92;
+  --ink-faint: #7d766a;
+  --york: #f0506a;
+  --york-ink: #f0506a;
+  --terracotta: #d98a68;
+  --grounded: #7fb588;
+  --caution: #d8a84e;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-sunk: var(--surface-sunk);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-york: var(--york);
+  --color-york-ink: var(--york-ink);
+  --color-terracotta: var(--terracotta);
+  --color-grounded: var(--grounded);
+  --color-caution: var(--caution);
+
+  --font-display: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), monospace;
+}
+
+/* ── Base ──────────────────────────────────────────────────────────────────*/
+html {
+  color-scheme: light dark;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+::selection {
+  background: color-mix(in oklab, var(--york) 22%, transparent);
+}
+:focus-visible {
+  outline: 2px solid var(--york);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* Answer prose */
+.prose-answer {
+  max-width: var(--measure);
+  font-size: 17px;
+  line-height: 1.7;
+}
+.prose-answer p { margin: 0 0 0.9em; }
+.prose-answer ul, .prose-answer ol { margin: 0 0 0.9em; padding-left: 1.4em; }
+.prose-answer li { margin: 0.2em 0; }
+.prose-answer strong { font-weight: 600; color: var(--ink); }
+.prose-answer code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--surface-sunk);
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+}
+.prose-answer h1, .prose-answer h2, .prose-answer h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin: 1.2em 0 0.4em;
+}
+
+/* ── Motion ────────────────────────────────────────────────────────────────*/
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-rise { animation: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@keyframes caret {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.2; }
+}
+.stream-caret::after {
+  content: "";
+  display: inline-block;
+  width: 0.5ch;
+  height: 1.05em;
+  margin-left: 1px;
+  vertical-align: -0.15em;
+  background: var(--york);
+  animation: caret 1s steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise { animation: none; }
+  .stream-caret::after { animation: none; }
+  * { scroll-behavior: auto !important; }
+}
+
+/* Thin, warm scrollbar */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--ink-faint) 55%, transparent);
+  border-radius: 6px;
+  border: 2px solid var(--bg);
+}

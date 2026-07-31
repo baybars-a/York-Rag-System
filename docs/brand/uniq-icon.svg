@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="UniQ">
+  <!-- Lens ring = the letter Q's body and the search metaphor -->
+  <circle cx="27" cy="27" r="17" fill="none" stroke="#2B2A27" stroke-width="6"/>
+  <!-- Handle = the Q's tail and the York-red scalpel accent -->
+  <line x1="39" y1="39" x2="52" y2="52" stroke="#E31837" stroke-width="7" stroke-linecap="round"/>
+</svg>
