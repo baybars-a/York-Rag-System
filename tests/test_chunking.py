@@ -102,3 +102,59 @@ def test_stable_chunk_id_is_content_addressed():
     assert a != _stable_chunk_id("/a.txt", 1, "text")
     assert a != _stable_chunk_id("/b.txt", 0, "text")
     assert a != _stable_chunk_id("/a.txt", 0, "other text")
+
+
+# ── chunk id portability ─────────────────────────────────────────────────────
+def test_chunk_ids_are_identical_across_path_separators():
+    r"""A Windows-built index and a Linux-built index must share chunk ids.
+
+    They did not. `file_path` is str(Path(docs_path) / name), so the same
+    document is `data\documents\x.txt` on Windows and `data/documents/x.txt`
+    on Linux; hashing that made every id platform-dependent. Nothing failed when
+    it happened — both indexes worked — but every eval label carried between
+    them missed, and the harness reported a clean 0% hit-rate at every k instead
+    of an error.
+    """
+    from src.chunking.chunker import _stable_chunk_id
+
+    windows = _stable_chunk_id(r"data\documents\policy.txt", 0, "some text")
+    posix = _stable_chunk_id("data/documents/policy.txt", 0, "some text")
+    assert windows == posix
+
+
+def test_chunk_ids_do_not_depend_on_where_the_checkout_lives():
+    """An absolute docs_path must not produce different ids from a relative one."""
+    from src.chunking.chunker import _stable_chunk_id
+
+    relative = _stable_chunk_id("data/documents/policy.txt", 3, "some text")
+    absolute = _stable_chunk_id("/home/runner/work/uniqna/data/documents/policy.txt", 3, "some text")
+    other_machine = _stable_chunk_id(r"C:\Users\x\Desktop\uniqna\data\documents\policy.txt", 3, "some text")
+    assert relative == absolute == other_machine
+
+
+def test_chunk_ids_still_distinguish_documents_and_positions():
+    """Portability must not come at the cost of collapsing distinct chunks."""
+    from src.chunking.chunker import _stable_chunk_id
+
+    base = _stable_chunk_id("data/documents/a.txt", 0, "text")
+    assert base != _stable_chunk_id("data/documents/b.txt", 0, "text")
+    assert base != _stable_chunk_id("data/documents/a.txt", 1, "text")
+    assert base != _stable_chunk_id("data/documents/a.txt", 0, "different text")
+
+
+def test_duplicate_file_names_are_rejected_rather_than_silently_colliding():
+    """The vector store upserts by id, so a collision would drop a document
+    from the index with no error and no log line."""
+    import pytest
+
+    from src.chunking.chunker import chunk_documents
+    from src.retrieval.chunk import Chunk
+
+    documents = [
+        Chunk(page_content="first", metadata={"file_path": "data/a/policy.txt",
+                                              "file_name": "policy.txt"}),
+        Chunk(page_content="second", metadata={"file_path": "data/b/policy.txt",
+                                               "file_name": "policy.txt"}),
+    ]
+    with pytest.raises(ValueError, match="share the file name"):
+        chunk_documents(documents)

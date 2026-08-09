@@ -10,6 +10,7 @@ from __future__ import annotations
 import functools
 import hashlib
 import re
+from pathlib import PurePosixPath
 
 from src.config.settings import settings
 from src.retrieval.chunk import Chunk
@@ -38,12 +39,33 @@ def _count_tokens(text: str, model_name: str | None = None) -> int:
     return len(get_tokenizer(model_name).encode(text, add_special_tokens=False))
 
 
+def _document_identity(file_path: str) -> str:
+    """The document component of a chunk id, independent of platform and location.
+
+    `file_path` arrives as `str(Path(docs_path) / name)`, so the same document is
+    `data\\documents\\x.txt` on Windows and `data/documents/x.txt` on Linux, and
+    an absolute `docs_path` gives a third spelling again. Hashing that string
+    directly made every chunk id depend on the operating system and the location
+    of the checkout: an index built on Windows shared *no* chunk ids with one
+    built on Linux from identical documents.
+
+    Nothing failed when that happened. Both indexes were internally consistent
+    and retrieval worked normally on each. What broke was any label set carried
+    between them — every gold chunk id missed, and the evaluation harness
+    reported a clean 0% hit-rate at every k rather than an error.
+
+    Only the file name is used. It is stable across operating systems, across
+    absolute and relative `docs_path`, and across the location of the checkout.
+    """
+    return PurePosixPath(file_path.replace("\\", "/")).name or file_path
+
+
 def _stable_chunk_id(file_path: str, chunk_index: int, text: str) -> str:
-    """Content-addressed chunk id — stable across re-ingestion.
+    """Content-addressed chunk id — stable across re-ingestion and across machines.
 
     A global counter would renumber every chunk whenever a document is added or
     removed, silently invalidating every chunk_id label in the eval set."""
-    payload = f"{file_path}::{chunk_index}::{text}"
+    payload = f"{_document_identity(file_path)}::{chunk_index}::{text}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
@@ -92,6 +114,36 @@ def _extract_sections(text: str) -> list[dict[str, str]]:
     return [s for s in sections if s["content"]]
 
 
+def _assert_unique_document_identities(documents: list[Chunk]) -> None:
+    """Refuse to chunk a corpus where two documents share a file name.
+
+    Chunk ids are keyed on the file name rather than the full path, which is what
+    makes them portable across operating systems. The cost is that two documents
+    with the same name in different subdirectories would produce colliding ids,
+    and the collision would be invisible: the vector store upserts by id, so the
+    second document would silently overwrite the first and part of the corpus
+    would vanish from the index with no error and no log line.
+
+    The corpus is flat today, so this never fires. It exists because the failure
+    it guards against is silent, and the loader walks subdirectories.
+    """
+    by_identity: dict[str, str] = {}
+    for doc in documents:
+        meta = doc.metadata
+        path = str(meta.get("file_path", meta.get("file_name", "")))
+        if not path:
+            continue
+        identity = _document_identity(path)
+        seen = by_identity.setdefault(identity, path)
+        if seen != path:
+            raise ValueError(
+                f"Two documents share the file name {identity!r} "
+                f"({seen} and {path}). Chunk ids are keyed on the file name so "
+                "they stay portable across platforms, so this would silently "
+                "collide and drop one document from the index. Rename one."
+            )
+
+
 def chunk_documents(
     documents: list[Chunk],
     chunk_size: int | None = None,
@@ -104,6 +156,7 @@ def chunk_documents(
         raise ValueError(f"overlap ({overlap}) must be < chunk_size ({chunk_size})")
 
     chunks: list[Chunk] = []
+    _assert_unique_document_identities(documents)
 
     for doc in documents:
         text = doc.page_content
