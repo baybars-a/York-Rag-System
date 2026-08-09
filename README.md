@@ -58,6 +58,12 @@ queries (see [DECISIONS.md](DECISIONS.md) ADR-11).
 Hand-written, paraphrased eval set. Corpus: 216 documents → 2,864 chunks.
 Methodology and caveats: **[docs/EVALUATION.md](docs/EVALUATION.md)**.
 
+> These numbers are also reproduced, and extended to 248 questions with
+> component-level failure attribution, by a separate harness:
+> **[york-rag-eval](https://github.com/baybars-a/york-rag-eval)**. It runs this
+> system behind an adapter, splits every failure into a retrieval or generation
+> cause, and gates regressions in CI.
+
 | Metric | Value | n | 95% CI |
 |---|---:|---:|:---:|
 | Hit-rate@5 (a chunk of the right policy in the top 5) | 78% | 36 | [64%, 92%] |
