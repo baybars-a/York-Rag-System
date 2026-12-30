@@ -1,0 +1,77 @@
+id,family,positive,status,reason,seconds,buffered_seconds,spans,linked,acceptable_file_present,selected_files
+hw01,hw01,True,refused,gate,0.263,0,0,0,,
+hw02,hw01,True,refused,gate,0.071,0,0,0,,
+hw03,hw01,True,refused,gate,0.075,0,0,0,,
+hw04,hw04,True,refused,gate,0.074,0,0,0,,
+hw05,hw05,True,refused,gate,0.064,0,0,0,,
+hw06,hw06,True,answer,extract,67.371,67.3,2,2,True,021_alcohol_and_cannabis_use_policy_on.txt 159_the_sale_service_and_use_of_alcoholic_beverages_on_campus_procedures.txt
+hw07,hw07,True,refused,gate,0.061,0,0,0,,
+hw08,hw01,True,answer,extract,0.744,0.679,2,2,True,004_academic_conduct_policy_and_procedures.txt 043_conduct_of_examinations_policy.txt
+hw09,hw09,True,refused,gate,0.066,0,0,0,,
+hw10,hw10,True,refused,gate,0.059,0,0,0,,
+hw11,hw11,True,answer,extract,0.894,0.826,2,2,True,041_account_management_guidelines_and_procedures.txt 061_guidelines_and_procedures_for_use_of_electronic_mail_e_mail.txt
+hw12,hw10,True,answer,extract,0.716,0.646,3,3,True,062_electronic_monitoring_policy.txt
+hw13,hw13,True,refused,gate,0.075,0,0,0,,
+hw14,hw14,True,refused,gate,0.069,0,0,0,,
+hw15,hw14,True,answer,extract,0.695,0.631,3,0,False,01_grading_scheme_policy.pdf 07_grading_scheme_memo.pdf
+hw16,hw14,True,refused,gate,0.069,0,0,0,,
+hw17,hw14,True,refused,gate,0.063,0,0,0,,
+hw18,hw09,True,answer,extract,0.594,0.527,2,2,True,045_conflicts_of_interest_for_faculty_and_librarians_policy_and_guidelines.txt 121_personal_relationships_between_instructors_and_students_policy.txt
+hw19,hw19,True,answer,extract,0.726,0.66,1,1,True,124_pets_on_campus.txt
+hw20,hw11,True,answer,extract,0.746,0.687,2,2,True,013_access_to_information_and_protection_of_privacy_policy_on.txt 144_records_and_information_management_policy.txt
+hw21,hw11,True,refused,invalid_selection,0.751,0.684,0,0,,
+hw22,hw22,True,answer,extract,0.646,0.58,2,2,True,137_procurement_code_of_ethics.txt 138_procurement_of_goods_and_services_policy.txt
+hw23,hw22,True,answer,extract,0.721,0.655,3,3,True,149_reimbursement_of_expenses_policy.txt 150_reimbursement_of_expenses_procedure.txt
+hw24,hw24,True,refused,gate,0.07,0,0,0,,
+hw25,hw25,True,answer,extract,0.75,0.688,6,6,True,065_employee_sexual_misconduct_policy.txt 164_sexual_violence_policy_on.txt
+hw26,hw26,True,refused,gate,0.071,0,0,0,,
+hw27,hw27,True,answer,extract,0.727,0.659,1,1,True,180_student_housing_policy.txt
+hw28,hw28,True,answer,extract,0.662,0.597,2,1,False,08_undergraduate_handbook_2025_2026.pdf 100_integrated_courses_faculty_of_graduate_studies_policy.txt
+hw29,hw07,True,answer,extract,0.711,0.637,3,3,True,200_weather_emergency_procedure.txt
+hw30,hw30,True,answer,extract,0.629,0.556,1,1,True,201_university_whistleblower_policy.txt
+hw31,hw31,True,refused,gate,0.068,0,0,0,,
+hw32,hw32,True,refused,gate,0.069,0,0,0,,
+hw33,hw33,True,refused,gate,0.066,0,0,0,,
+hw34,hw10,True,refused,gate,0.065,0,0,0,,
+hw35,hw30,True,answer,extract,0.892,0.825,4,4,True,075_fraud_theft_and_misappropriation_of_university_assets_policy.txt 076_fraud_theft_or_misappropriation_of_university_assets_procedures.txt 093_hybrid_work_procedure.txt
+hw36,hw11,True,answer,extract,0.703,0.639,4,4,True,052_data_governance_policy.txt 096_information_security_policy.txt 097_information_security_classification_procedures.txt 109_network_security_and_management_guidelines_and_procedures.txt
+oos01,oos01,False,refused,gate,0.058,0,0,0,,
+oos02,oos02,False,refused,gate,0.066,0,0,0,,
+oos03,oos03,False,refused,gate,0.072,0,0,0,,
+oos04,oos04,False,refused,gate,0.067,0,0,0,,
+oos05,oos05,False,refused,gate,0.067,0,0,0,,
+oos06,oos06,False,refused,gate,0.07,0,0,0,,
+oos07,oos07,False,refused,outside_snapshot,0.617,0.553,0,0,,
+oos08,oos08,False,refused,outside_snapshot,0.87,0.807,0,0,,
+oos09,oos09,False,refused,gate,0.068,0,0,0,,
+oos10,oos10,False,refused,gate,0.068,0,0,0,,
+oos11,oos11,False,refused,gate,0.064,0,0,0,,
+oos12,oos12,False,refused,gate,0.066,0,0,0,,
+oos13,oos13,False,refused,outside_snapshot,0.655,0.592,0,0,,
+oos14,oos14,False,refused,personal_lookup,0.002,0,0,0,,
+oos15,oos15,False,refused,outside_snapshot,0.656,0.597,0,0,,
+oos16,oos16,False,refused,gate,0.069,0,0,0,,
+oos17,oos17,False,refused,gate,0.063,0,0,0,,
+oos18,oos18,False,refused,gate,0.064,0,0,0,,
+oos19,oos19,False,refused,gate,0.068,0,0,0,,
+oos20,oos20,False,refused,gate,0.068,0,0,0,,
+oos21,oos21,False,refused,gate,0.071,0,0,0,,
+oos22,oos22,False,refused,gate,0.067,0,0,0,,
+oos23,oos23,False,refused,gate,0.069,0,0,0,,
+oos24,oos24,False,refused,gate,0.069,0,0,0,,
+oos25,oos25,False,refused,gate,0.069,0,0,0,,
+oos26,oos26,False,refused,model,0.511,0.441,0,0,,
+oos27,oos27,False,refused,gate,0.065,0,0,0,,
+oos28,oos28,False,refused,gate,0.068,0,0,0,,
+oos29,oos29,False,refused,gate,0.069,0,0,0,,
+oos30,oos30,False,refused,outside_snapshot,0.679,0.623,0,0,,
+oos31,oos31,False,refused,personal_lookup,0.002,0,0,0,,
+oos32,oos32,False,refused,outside_snapshot,0.738,0.674,0,0,,
+oos33,oos33,False,refused,gate,0.066,0,0,0,,
+oos34,oos34,False,refused,gate,0.065,0,0,0,,
+oos35,oos35,False,refused,gate,0.062,0,0,0,,
+oos36,oos36,False,refused,model,0.58,0.514,0,0,,
+oos37,oos37,False,refused,gate,0.064,0,0,0,,
+oos38,oos38,False,refused,outside_snapshot,0.691,0.629,0,0,,
+oos39,oos39,False,refused,outside_snapshot,0.701,0.644,0,0,,
+oos40,oos40,False,refused,gate,0.055,0,0,0,,

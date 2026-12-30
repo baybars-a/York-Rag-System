@@ -23,8 +23,10 @@ with open(os.path.join(os.path.dirname(__file__), "styles", "custom.css")) as f:
 
 @st.cache_resource(show_spinner="Loading RAG pipeline…")
 def get_pipeline():
+    from src.ingestion import snapshot
     from src.retrieval.pipeline import RetrievalPipeline
 
+    snapshot.current()
     return RetrievalPipeline()
 
 
@@ -112,7 +114,7 @@ def _render_sources(sources: list) -> None:
                 <div class="policy-source">
                   <div class="policy-source__eyebrow">
                     <span>Policy source</span>
-                    <span class="{chip_cls}">relevance {score:.0%}</span>
+                    <span class="{chip_cls}">retrieval score {score:.3f}</span>
                   </div>
                   <div class="policy-source__title">{fname}</div>
                   <div class="policy-source__meta">page {page} · {cid}</div>
@@ -210,26 +212,17 @@ def _render_debug(summary: dict) -> None:
 
 
 def _grounding_badge(result: dict) -> str:
-    """A small pill that surfaces whether the answer is grounded or a refusal.
-
-    Checks the answer text too: the gate can open while the model still decides
-    the evidence is insufficient, and badging that as "Grounded" would be wrong.
-    """
-    from src.llm.generator import REFUSAL_MESSAGE
-
-    answer = str(result.get("answer", ""))
-    if result.get("refused") or REFUSAL_MESSAGE.lower() in answer.lower():
-        return '<span class="york-badge york-badge--none">Not covered in the policy corpus</span>'
-    n = len(result.get("sources") or [])
-    return (
-        f'<span class="york-badge york-badge--ok">Grounded · '
-        f"{n} source{'' if n == 1 else 's'}</span>"
-    )
+    labels = {
+        "answer": "Sources retrieved",
+        "clarify": "More detail needed",
+        "refused": "Insufficient evidence",
+    }
+    return labels.get(result.get("status"), "Service unavailable")
 
 
 def _render_answer(result: dict) -> None:
     st.markdown(_grounding_badge(result), unsafe_allow_html=True)
-    st.write(result.get("answer", ""))
+    st.text(result.get("answer", ""))
     if result.get("sources"):
         _render_sources(result["sources"])
 
@@ -241,8 +234,8 @@ st.markdown(
       <span class="eyebrow">York University · Toronto</span>
       <h1>Policy Assistant</h1>
       <p class="lede">Ask about York's academic, employment, and campus policies.
-      Every answer is grounded in the official policy corpus with its sources shown —
-      and an honest &ldquo;no evidence&rdquo; when the corpus can't support a confident answer.</p>
+      These are unofficial snapshot extracts. Check the original for context, exceptions and dates.
+      </p>
       <div class="rule"></div>
     </div>
     """,
@@ -303,7 +296,12 @@ if query:
 
         except Exception as exc:
             st.error(f"Something went wrong while answering: {exc}")
-            gen_result = {"answer": str(exc), "refused": False, "sources": [], "confidence": 0.0}
+            gen_result = {
+                "answer": "Please retry when the service is available.",
+                "refused": False,
+                "sources": [],
+                "confidence": 0.0,
+            }
 
     st.session_state.history.append({"query": query, "result": gen_result, "debug": debug_summary})
     # Bound the transcript: session state lives for the whole session and is held

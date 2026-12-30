@@ -1,0 +1,47 @@
+{
+  "audit": {
+    "files": 34,
+    "before": "d2ae82e8ba880cbabce7935fbf0f7c45b2f9b66dee5821a5251a5657fe403041",
+    "after": "d2ae82e8ba880cbabce7935fbf0f7c45b2f9b66dee5821a5251a5657fe403041"
+  },
+  "data/eval": {
+    "files": 12,
+    "before": "8f9a3a200c476641007139f88f6f3fe33e1352361dc06d40faecf66eec9da030",
+    "after": "8f9a3a200c476641007139f88f6f3fe33e1352361dc06d40faecf66eec9da030"
+  },
+  "remediation": {
+    "files": 25,
+    "before": "46ac6f42b326f7989fc9887977fcb11a20af6ea322458bb6f1b4942e0326cdcf",
+    "after": "46ac6f42b326f7989fc9887977fcb11a20af6ea322458bb6f1b4942e0326cdcf"
+  },
+  "../york-rag-eval/results": {
+    "files": 11,
+    "before": "6c8053cb933fdad56c008fb821339126fba7efcb2fcefedc690ed88cc5c62214",
+    "after": "6c8053cb933fdad56c008fb821339126fba7efcb2fcefedc690ed88cc5c62214"
+  },
+  "data/documents": {
+    "files": 217,
+    "before": "56bbccf653d582292ef2fad0fc51fbeb2433e6f0f98b6c97c1567d677613c9c3",
+    "after": "56bbccf653d582292ef2fad0fc51fbeb2433e6f0f98b6c97c1567d677613c9c3"
+  },
+  "web": {
+    "files": 693,
+    "before": "dbcb526a540fa01996c3c4a91af19bfc487d576f4c0b0c7236afb9229c5e41c7",
+    "after": "dbcb526a540fa01996c3c4a91af19bfc487d576f4c0b0c7236afb9229c5e41c7"
+  },
+  "src": {
+    "files": 35,
+    "before": "9d61deddfb84e231e836800d3904089dc785a3ca4edddeeeb87f471c85f4aa1c",
+    "after": "9d61deddfb84e231e836800d3904089dc785a3ca4edddeeeb87f471c85f4aa1c"
+  },
+  "api": {
+    "files": 2,
+    "before": "5e7fa97ded15bac45cdf845546a0209b588ad304a85a9fdf4c97fb8c3440f177",
+    "after": "5e7fa97ded15bac45cdf845546a0209b588ad304a85a9fdf4c97fb8c3440f177"
+  },
+  "scripts": {
+    "files": 16,
+    "before": "be4d6b1c6c0833278b22836211b38f40373db0d06723c8f2053fd29b923e6254",
+    "after": "be4d6b1c6c0833278b22836211b38f40373db0d06723c8f2053fd29b923e6254"
+  }
+}

@@ -1,3 +1,4 @@
+import { configuredOrigin } from "@/lib/origin";
 import NextAuth from "next-auth";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import Credentials from "next-auth/providers/credentials";
@@ -23,7 +24,10 @@ const providers: Provider[] = [
       const user = await prisma.user.findUnique({ where: { email } });
       // Always verify — against the real hash or a dummy — so present/absent
       // accounts are indistinguishable by timing (anti-enumeration).
-      const ok = await verifyPassword(user?.passwordHash ?? DUMMY_HASH, password);
+      const ok = await verifyPassword(
+        user?.passwordHash ?? DUMMY_HASH,
+        password,
+      );
       if (!user || !user.passwordHash || !ok) return null;
       return { id: user.id, email: user.email, name: user.name ?? undefined };
     },
@@ -42,11 +46,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   // Secure in production by default. Short lifetime; rotates on each sign-in.
   // The token is made revocable by pairing it with a Session row — see
   // lib/sessions.ts and the callbacks below.
-  session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },
+  session: {
+    strategy: "jwt",
+    maxAge: 60 * 60 * 24 * 7,
+    updateAge: 60 * 60 * 24,
+  },
   // Trusting the Host header unconditionally lets an attacker-supplied Host
   // steer callback/redirect URL construction. In production, set AUTH_URL
   // explicitly instead of inferring the origin from the request.
-  trustHost: process.env.NODE_ENV !== "production",
+  trustHost: process.env.NODE_ENV !== "production" || !!configuredOrigin(),
   providers,
   pages: { signIn: "/signin", error: "/signin" },
   callbacks: {

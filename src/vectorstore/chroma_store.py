@@ -17,16 +17,24 @@ _COUNT_TTL_SECONDS = 60.0
 
 
 class ChromaVectorStore:
-    def __init__(self, collection_name: str | None = None) -> None:
+    def __init__(
+        self, collection_name: str | None = None, *, path: str | None = None, existing: bool = False
+    ) -> None:
         collection_name = collection_name or settings.collection_name
-        self.client = chromadb.PersistentClient(path=settings.chroma_path)
-        self.collection = self.client.get_or_create_collection(
-            name=collection_name,
-            metadata={"hnsw:space": "cosine"},
+        self.client = chromadb.PersistentClient(path=path or settings.chroma_path)
+        self.collection = (
+            self.client.get_collection(name=collection_name)
+            if existing
+            else self.client.get_or_create_collection(
+                name=collection_name,
+                metadata={"hnsw:space": "cosine"},
+            )
         )
         # Embedding model runs fully locally — no API calls
         logger.info(f"Loading embedding model '{settings.embedding_model}'…")
-        self._embed_model = SentenceTransformer(settings.embedding_model)
+        self._embed_model = SentenceTransformer(
+            settings.embedding_model, revision=settings.embedding_revision
+        )
         self._cached_count: int | None = None
         self._count_fetched_at: float = 0.0
         logger.info(
@@ -112,10 +120,7 @@ class ChromaVectorStore:
     def get_collection_count(self) -> int:
         """Chunk count, cached briefly — it was being queried on every search."""
         now = time.monotonic()
-        if (
-            self._cached_count is None
-            or now - self._count_fetched_at > _COUNT_TTL_SECONDS
-        ):
+        if self._cached_count is None or now - self._count_fetched_at > _COUNT_TTL_SECONDS:
             self._cached_count = self.collection.count()
             self._count_fetched_at = now
         return self._cached_count

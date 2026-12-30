@@ -18,8 +18,9 @@ out-of-scope questions with Wilson intervals.
 Usage:
     python -m scripts.build_eval_set --n 50          # once, to create labels
     python -m scripts.ablation                       # run the benchmark
-    python -m scripts.ablation --eval data/eval/qa_eval.json --ks 1 3 5 10
+    python -m scripts.ablation --eval runs/v2/manual.json --ks 1 3 5 10
 """
+
 from __future__ import annotations
 
 import argparse
@@ -48,19 +49,18 @@ def _ids(results) -> list[str]:
 
 
 def run(eval_path: str, ks: list[int], out_dir: str) -> None:
-    with open(eval_path, encoding="utf-8") as f:
-        eval_set = json.load(f)
+    from src.evaluation.identity import checked_rows
+
+    eval_set = checked_rows(eval_path)
 
     in_scope = [e for e in eval_set if e.get("in_scope", True)]
     out_scope = [e for e in eval_set if not e.get("in_scope", True)]
-    logger.info(
-        f"Loaded {len(in_scope)} in-scope + {len(out_scope)} out-of-scope questions"
-    )
+    logger.info(f"Loaded {len(in_scope)} in-scope + {len(out_scope)} out-of-scope questions")
 
     # Import here so --help works without the heavy model load.
     from src.retrieval.pipeline import RetrievalPipeline
 
-    pipeline = RetrievalPipeline()
+    pipeline = RetrievalPipeline(pinned=eval_set[0]["snapshot"])
     if not pipeline.bm25_index.is_ready or pipeline.vector_store.get_collection_count() == 0:
         logger.error("Index empty — run `python -m scripts.ingest` before benchmarking.")
         sys.exit(1)
@@ -89,7 +89,7 @@ def run(eval_path: str, ks: list[int], out_dir: str) -> None:
             "full_rerank": res["final_chunks"],
         }
 
-        # Refusal gate: would the generator answer? Uses the same score-type-aware
+        # Measure the retrieval gate only. Uses the same score-type-aware
         # gate the production path uses, so the benchmark can't drift from it.
         refused, _ = gate_decision(res["final_chunks"])
         gate_records.append((item.get("in_scope", True), not refused))
@@ -118,10 +118,10 @@ def run(eval_path: str, ks: list[int], out_dir: str) -> None:
             hit_ci[m][f"hit_rate@{k}"] = [round(lo, 4), round(hi, 4)]
 
     # ── Refusal accuracy ─────────────────────────────────────────────────
-    tp = sum(1 for ins, g in gate_records if ins and g)          # in-scope answered
-    fn = sum(1 for ins, g in gate_records if ins and not g)      # in-scope refused (bad)
+    tp = sum(1 for ins, g in gate_records if ins and g)  # in-scope answered
+    fn = sum(1 for ins, g in gate_records if ins and not g)  # in-scope refused (bad)
     tn = sum(1 for ins, g in gate_records if not ins and not g)  # oos refused (good)
-    fp = sum(1 for ins, g in gate_records if not ins and g)      # oos answered (bad)
+    fp = sum(1 for ins, g in gate_records if not ins and g)  # oos answered (bad)
     in_lo, in_hi = wilson_ci(tp, tp + fn)
     oos_lo, oos_hi = wilson_ci(tn, tn + fp)
     refusal = {
@@ -146,8 +146,13 @@ def run(eval_path: str, ks: list[int], out_dir: str) -> None:
         )
 
     _write_markdown(
-        md_path, report, hit_ci, refusal, ks, len(relevant_sets),
-        handwritten="handwritten" in eval_path,
+        md_path,
+        report,
+        hit_ci,
+        refusal,
+        ks,
+        len(relevant_sets),
+        handwritten=all(row["provenance"] == "manual" for row in eval_set),
     )
     logger.info(f"Wrote {json_path} and {md_path}")
     print("\n" + open(md_path, encoding="utf-8").read())
@@ -190,9 +195,7 @@ def _write_markdown(path, report, hit_ci, refusal, ks, n_queries, handwritten=Tr
         "_Caveat: ground truth is document-level — any chunk of an acceptable "
         "source document counts as a hit._"
         if handwritten
-        else "_Caveats: single relevant chunk per question; questions are "
-        "LLM-generated and thus lexically close to their source, which flatters "
-        "BM25._"
+        else "Mixed or generated questions. Document-level labels require human review."
     )
     lines += [
         "## Refusal gate",
@@ -201,7 +204,7 @@ def _write_markdown(path, report, hit_ci, refusal, ks, n_queries, handwritten=Tr
         "",
         "| Metric | Value | n | 95% CI |",
         "|--------|------:|--:|:------:|",
-        f"| In-scope answer rate (want high) | {_pct(refusal['in_scope_answer_rate'])} | "
+        f"| In-scope gate openings (want high) | {_pct(refusal['in_scope_answer_rate'])} | "
         f"{refusal['in_scope_n']} | {_ci(refusal['in_scope_ci'])} |",
         f"| Out-of-scope refusal rate (want high) | {_pct(refusal['out_of_scope_refusal_rate'])} | "
         f"{refusal['out_of_scope_n']} | {_ci(refusal['out_of_scope_ci'])} |",
@@ -225,8 +228,8 @@ def _ci(bounds) -> str:
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Run the retrieval ablation benchmark")
-    p.add_argument("--eval", default="data/eval/qa_eval.json")
+    p.add_argument("--eval", default="runs/v2/manual.json")
     p.add_argument("--ks", type=int, nargs="+", default=[1, 3, 5, 10])
-    p.add_argument("--out-dir", default="data/eval")
+    p.add_argument("--out-dir", default="runs/v2")
     args = p.parse_args()
     run(args.eval, args.ks, args.out_dir)

@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "db:init": "prisma generate && node scripts/database.mjs",
+    "retention:preview": "node scripts/retention.mjs",
+    "pretest": "prisma generate",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

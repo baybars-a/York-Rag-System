@@ -1,52 +1,34 @@
-#!/usr/bin/env python3
-"""
-Run document ingestion: load → chunk → embed → BM25 index.
-
-Usage:
-    python -m scripts.ingest
-    python -m scripts.ingest --docs-path /path/to/docs
-"""
+"""Create or validate one complete paired snapshot. Run one publisher at a time."""
 
 import argparse
-import sys
+from pathlib import Path
 
-from dotenv import load_dotenv
-
-from src.bm25.bm25_index import BM25Index
-from src.chunking.chunker import chunk_documents
 from src.config.settings import settings
-from src.ingestion.document_loader import load_documents
-from src.utils.logger import get_logger
-from src.vectorstore.chroma_store import ChromaVectorStore
-
-load_dotenv()
-
-logger = get_logger("ingest")
+from src.ingestion.snapshot import publish, rollback
 
 
-def main(docs_path: str | None = None) -> None:
-    docs_path = docs_path or settings.docs_path
-    logger.info("Ingestion started", extra={"docs_path": docs_path})
-
-    documents = load_documents(docs_path)
-    if not documents:
-        logger.error("No documents found — add files to the documents directory.")
-        sys.exit(1)
-
-    chunks = chunk_documents(documents, settings.chunk_size, settings.chunk_overlap)
-
-    vector_store = ChromaVectorStore()
-    vector_store.add_documents(chunks)
-    logger.info(f"ChromaDB: {vector_store.get_collection_count()} chunks indexed")
-
-    bm25 = BM25Index()
-    bm25.build(chunks)
-
-    logger.info("Ingestion complete ✓")
+def main(docs_path: str | None = None, *, allow_delete=(), force=False, previous=None):
+    manifest = (
+        rollback(previous)
+        if previous
+        else publish(Path(docs_path or settings.docs_path), tuple(allow_delete), force)
+    )
+    print(
+        "Active",
+        manifest["generation"],
+        manifest["snapshot"],
+        len(manifest["sources"]),
+        "documents",
+        manifest["count"],
+        "chunks per store",
+    )
+    return manifest
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Ingest documents into the RAG system")
-    parser.add_argument("--docs-path", default=None, help="Override documents directory")
-    args = parser.parse_args()
-    main(args.docs_path)
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--docs-path")
+    cli.add_argument("--allow-delete", action="append", default=[], metavar="RELATIVE_FILE")
+    cli.add_argument("--force", action="store_true")
+    cli.add_argument("--rollback", dest="previous")
+    main(**vars(cli.parse_args()))

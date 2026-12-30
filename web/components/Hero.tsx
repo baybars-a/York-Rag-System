@@ -4,10 +4,22 @@ import { motion } from "framer-motion";
 import { PromptCard } from "./PromptCard";
 
 const STARTERS = [
-  { title: "Academic accommodations", query: "How do I get academic accommodation for a disability?" },
-  { title: "Grade appeals", query: "What's the process to appeal or reappraise a grade?" },
-  { title: "Research ethics", query: "Do I need ethics approval to run a study with human participants?" },
-  { title: "Employment policies", query: "What are the rules on hybrid and remote work for staff?" },
+  {
+    title: "Academic accommodations",
+    query: "How do I get academic accommodation for a disability?",
+  },
+  {
+    title: "Grade appeals",
+    query: "What's the process to appeal or reappraise a grade?",
+  },
+  {
+    title: "Research ethics",
+    query: "Do I need ethics approval to run a study with human participants?",
+  },
+  {
+    title: "Employment policies",
+    query: "What are the rules on hybrid and remote work for staff?",
+  },
 ];
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
@@ -39,11 +51,16 @@ export function Hero({ onPick }: { onPick: (q: string) => void }) {
         transition={{ delay: 0.08, duration: 0.5, ease }}
         className="mt-4 max-w-xl text-[17px] leading-relaxed text-ink-soft"
       >
-        Grounded answers from official university documentation. Always cited.
+        Search policy excerpts. Ask one complete question at a time.
       </motion.p>
       <div className="mt-9 grid w-full gap-3 sm:grid-cols-2">
         {STARTERS.map((s, i) => (
-          <PromptCard key={s.title} index={i} label={s.title} onClick={() => onPick(s.query)} />
+          <PromptCard
+            key={s.title}
+            index={i}
+            label={s.title}
+            onClick={() => onPick(s.query)}
+          />
         ))}
       </div>
       <p className="mt-8 text-xs text-ink-faint">

@@ -11,9 +11,9 @@ function AuthControls({ onOpenHistory }: { onOpenHistory: () => void }) {
 
   if (status === "loading") return null;
 
-  if (session?.user) {
+  if (session?.user?.id) {
     return (
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center justify-end gap-1">
         <button
           onClick={onOpenHistory}
           className="rounded-full px-3 py-1.5 text-sm text-ink-soft transition-colors hover:bg-surface-sunk hover:text-ink"
@@ -62,11 +62,15 @@ export function TopBar({
   onOpenHistory: () => void;
 }) {
   return (
-    <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line/70 bg-bg/85 px-4 py-3 backdrop-blur-sm sm:px-6">
-      <button onClick={onReset} aria-label="York Policy Assistant — home" className="rounded-md">
+    <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between border-b border-line/70 bg-bg/85 px-4 py-3 backdrop-blur-sm sm:px-6">
+      <button
+        onClick={onReset}
+        aria-label="York Policy Assistant — home"
+        className="rounded-md"
+      >
         <Logo />
       </button>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center justify-end gap-1">
         {hasConversation && (
           <button
             onClick={onReset}

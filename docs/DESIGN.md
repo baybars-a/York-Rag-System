@@ -1,3 +1,20 @@
+# Current client and service design
+
+The supported web client uses the Next.js 16.2.12 App Router, React 19, Tailwind and local system fonts. Its server connects to a private FastAPI process. Only the browser origin is public to the client. Run the loopback demo using the [quickstart](../README.md).
+
+## From a question to a saved response
+
+1. The web proxy checks configured origin, session ownership and capacity. Missing or invalid indexes fail before streaming. The Python service pins a BM25 and Chroma pair when retrieval starts.
+2. A public policy question is independent of previous turns. Unresolved references and uncertain procedures elicit a clarification. The model sees opaque passage handles and selects a structured result. It cannot author the displayed policy text.
+3. The server resolves selected passages by anchor and snapshot. It joins overlapping windows on the same page, retaining adjacent conditions. An anchor identifies the selection. Half-open character offsets identify the displayed extract, which can be longer than the embedding window. Readable long tokens wrap on mobile.
+4. Status updates may arrive while the model works. Only a validated final event can set answer text and sources. An answer says “Sources retrieved”. Clarifications, refusals, stopped requests and service errors have separate presentations. No displayed retrieval percentage represents confidence.
+5. For an authenticated owner, both messages and the validated result are written atomically before the web proxy emits completion. A lost connection after commit may still leave a saved turn. Reopen history before retrying. Guest state is browser-only.
+
+The remaining design review is the original proposal retained for visual context. Its framework versions, mock data, font choices, copy and screen states are superseded.
+
+<details>
+<summary>Historical design proposal</summary>
+
 # UniQ — Product Design Review
 
 A design review for the UniQ frontend redesign. Direction locked with the client:
@@ -415,3 +432,5 @@ src/                      # unchanged Python retrieval/eval core
    Next.js app hits parity.
 
 On approval I start at **Phase 0** (FastAPI + streaming), committing each phase.
+
+</details>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   listConversations,
@@ -12,16 +12,23 @@ export function HistoryDrawer({
   open,
   onClose,
   onSelect,
+  onDeleted,
   currentId,
 }: {
   open: boolean;
   onClose: () => void;
   onSelect: (id: string) => void;
+  onDeleted: () => void;
   currentId: string | null;
 }) {
   // null = not loaded yet (shows "Loading…"); array = loaded.
+  const selected = useRef(currentId);
+  useEffect(() => {
+    selected.current = currentId;
+  }, [currentId]);
   const [items, setItems] = useState<ConversationSummary[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
   const [loadingMore, setLoadingMore] = useState(false);
 
   useEffect(() => {
@@ -30,12 +37,13 @@ export function HistoryDrawer({
     listConversations()
       .then(({ items: page, nextCursor: cursor }) => {
         if (cancelled) return;
+        setNotice("");
         setItems(page);
         setNextCursor(cursor);
       })
-      .catch((error) => {
-        console.error("Failed to load conversations:", error);
-        if (!cancelled) setItems([]);
+      .catch(() => {
+        if (!cancelled)
+          setNotice("Could not refresh history. Check your session.");
       });
     return () => {
       cancelled = true;
@@ -47,19 +55,29 @@ export function HistoryDrawer({
     if (!nextCursor || loadingMore) return;
     setLoadingMore(true);
     try {
-      const { items: page, nextCursor: cursor } = await listConversations(nextCursor);
+      const { items: page, nextCursor: cursor } =
+        await listConversations(nextCursor);
       setItems((prev) => [...(prev ?? []), ...page]);
       setNextCursor(cursor);
-    } catch (error) {
-      console.error("Failed to load more conversations:", error);
+    } catch {
+      setNotice("Could not load more conversations.");
     } finally {
       setLoadingMore(false);
     }
   };
 
   const remove = async (id: string) => {
-    setItems((prev) => (prev ? prev.filter((c) => c.id !== id) : prev));
-    await apiDelete(id);
+    try {
+      await apiDelete(id);
+      setItems((prev) => prev?.filter((c) => c.id !== id) ?? null);
+      setNotice("");
+      if (id === selected.current) {
+        onDeleted();
+        onClose();
+      }
+    } catch {
+      setNotice("Could not delete conversation. Your history has been kept.");
+    }
   };
 
   return (
@@ -84,7 +102,9 @@ export function HistoryDrawer({
             aria-label="Conversation history"
           >
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <span className="font-display text-[15px] font-semibold text-ink">Your conversations</span>
+              <span className="font-display text-[15px] font-semibold text-ink">
+                Your conversations
+              </span>
               <button
                 onClick={onClose}
                 aria-label="Close history"
@@ -95,10 +115,15 @@ export function HistoryDrawer({
             </div>
 
             <div className="flex-1 overflow-y-auto p-2">
+              {notice && <p role="alert">{notice}</p>}
               {items === null ? (
-                <p className="p-3 text-sm text-ink-faint">Loading…</p>
+                notice ? null : (
+                  <p className="p-3 text-sm text-ink-faint">Loading…</p>
+                )
               ) : items.length === 0 ? (
-                <p className="p-3 text-sm text-ink-faint">No saved conversations yet.</p>
+                <p className="p-3 text-sm text-ink-faint">
+                  No saved conversations yet.
+                </p>
               ) : (
                 items.map((c) => (
                   <div
@@ -119,7 +144,7 @@ export function HistoryDrawer({
                     <button
                       onClick={() => remove(c.id)}
                       aria-label="Delete conversation"
-                      className="shrink-0 rounded px-2 py-1 text-ink-faint opacity-0 transition hover:text-caution group-hover:opacity-100"
+                      className="shrink-0 rounded px-2 py-1 text-ink-faint opacity-80 transition hover:text-caution group-hover:opacity-100"
                     >
                       ✕
                     </button>

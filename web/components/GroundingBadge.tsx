@@ -1,15 +1,18 @@
-export function GroundingBadge({ refused, count }: { refused: boolean; count: number }) {
-  const label = refused
-    ? "Not covered in the policy corpus"
-    : `Grounded · ${count} source${count === 1 ? "" : "s"}`;
-  const color = refused ? "var(--caution)" : "var(--grounded)";
+import type { Final } from "@/lib/outcome";
+
+export function GroundingBadge({
+  status,
+  count,
+}: {
+  status: Final["status"];
+  count: number;
+}) {
+  const labels = {
+    answer: "Sources retrieved · " + count,
+    refused: "Insufficient evidence",
+    clarify: "More detail needed",
+  };
   return (
-    <span
-      aria-label={refused ? "Not covered in the policy corpus" : `Answer grounded in ${count} sources`}
-      className="inline-flex items-center gap-2 rounded-full bg-surface-sunk px-2.5 py-1 font-mono text-xs text-ink-soft"
-    >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
-      {label}
-    </span>
+    <p className="text-sm font-semibold text-ink-soft">{labels[status]}</p>
   );
 }

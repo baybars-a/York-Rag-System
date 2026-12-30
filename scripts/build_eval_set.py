@@ -19,7 +19,7 @@ Known limitations (state these in any writeup):
   * Out-of-scope queries are appended separately to probe refusal, not ranking.
 
 Usage:
-    python -m scripts.build_eval_set --n 50 --out data/eval/qa_eval.json
+    python -m scripts.build_eval_set --n 50 --out runs/v2/legacy.json
 """
 
 import argparse
@@ -31,9 +31,7 @@ import sys
 from dotenv import load_dotenv
 from openai import OpenAI
 
-from src.chunking.chunker import chunk_documents
 from src.config.settings import settings
-from src.ingestion.document_loader import load_documents
 from src.utils.logger import get_logger
 
 load_dotenv()
@@ -78,12 +76,17 @@ def _make_question(excerpt: str) -> str | None:
 
 
 def main(n: int, out_path: str, min_chars: int) -> None:
-    documents = load_documents(settings.docs_path)
+    # Legacy generator output is a proposal, never an input to document-v2 scorers.
+    from src.ingestion.snapshot import current, records
+    from src.retrieval.chunk import Chunk
+
+    stored = records(current())
+    chunks = [Chunk(t, m) for t, m in zip(stored["documents"], stored["metadatas"], strict=True)]
+    documents = chunks
     if not documents:
         logger.error("No documents found — add files to data/documents first.")
         sys.exit(1)
 
-    chunks = chunk_documents(documents, settings.chunk_size, settings.chunk_overlap)
     # Only sample chunks with enough substance to ask a real question about.
     candidates = [c for c in chunks if len(c.page_content) >= min_chars]
     sampled = random.sample(candidates, min(n, len(candidates)))
@@ -97,7 +100,13 @@ def main(n: int, out_path: str, min_chars: int) -> None:
         eval_set.append(
             {
                 "question": q,
-                "relevant_chunk_ids": [chunk.metadata["chunk_id"]],
+                "anchor": chunk.metadata["chunk_id"],
+                "review": "requires adjudication",
+                "quote": chunk.page_content,
+                "start": chunk.metadata["start"],
+                "end": chunk.metadata["end"],
+                "page": chunk.metadata.get("page_number"),
+                "snapshot": chunk.metadata["snapshot"],
                 "source_file": chunk.metadata.get("file_name", ""),
                 "in_scope": True,
             }
@@ -121,7 +130,7 @@ def main(n: int, out_path: str, min_chars: int) -> None:
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Build a known-item retrieval eval set")
     p.add_argument("--n", type=int, default=50, help="Number of in-scope questions")
-    p.add_argument("--out", default="data/eval/qa_eval.json", help="Output JSON path")
+    p.add_argument("--out", default="runs/v2/legacy.json", help="Output JSON path")
     p.add_argument("--min-chars", type=int, default=400, help="Min chunk length to sample")
     args = p.parse_args()
     main(args.n, args.out, args.min_chars)

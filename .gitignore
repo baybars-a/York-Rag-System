@@ -58,3 +58,7 @@ data/eval/calibration_cache.json
 
 # Playwright demo capture scratch
 .demo-video/
+
+/data/index/
+/runs/
+/web/test-*.db*

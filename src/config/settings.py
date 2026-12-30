@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     embedding_max_seq_length: int = 256
 
     # ── Storage ──────────────────────────────────────────────────────────
+    index_root: str = "./data/index"
+    embedding_revision: str = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+    reranker_revision: str = "233902d25c440f23af6f7d6e94d2946bac0bee0a"
     chroma_path: str = "./data/chroma_db"
     # Directory: bm25s persists an inverted index across several files.
     bm25_index_path: str = "./data/bm25_index"
@@ -37,17 +40,14 @@ class Settings(BaseSettings):
     # Applies to cross-encoder scores, which live in [0, 1]. RRF scores are on a
     # different scale entirely — see `rrf_gate_threshold`.
     confidence_threshold: float = 0.3
-    # Minimum score for a chunk to be *shown* as a citation. Everything retrieved
-    # still goes into the LLM's context; this only governs what the UI claims the
-    # answer is grounded in. Listing a chunk the reranker scored at 0.000 as a
-    # "source" actively misleads — it inflates the source count and invites a
-    # reader to check a document that contributed nothing.
+    # Search preview floor only. All selected answer sources are retained.
     min_display_source_score: float = 0.01
 
     # ── Adaptive confidence-gated retrieval (opt-in; see src/retrieval/confidence.py)
     # Retained behind flags as a negative result: RRF-only beat both adaptive and
     # full rerank on the hand-written eval set. Default OFF.
-    adaptive_rerank: bool = False        # trust CE order only when it is confident
+    experimental_dense_threshold: float = 0.45
+    adaptive_rerank: bool = False  # trust CE order only when it is confident
     rerank_trust_threshold: float = 0.5  # CE top-1 relevance above which to trust it
     rerank_skip_on_agreement: bool = False  # skip CE when BM25+vector agree on top doc
 

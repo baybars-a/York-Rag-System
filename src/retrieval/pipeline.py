@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import threading
 from typing import Any
 
 from src.bm25.bm25_index import BM25Index
 from src.config.settings import settings
+from src.ingestion import snapshot
 from src.llm.query_rewriter import rewrite_query
 from src.reranker.cross_encoder import CrossEncoderReranker
 from src.retrieval import confidence as conf
+from src.retrieval.context import with_context
 from src.retrieval.rrf_fusion import rrf_fusion
 from src.retrieval.utils import top_doc_agreement
 from src.utils.logger import get_logger
@@ -25,16 +28,37 @@ class RetrievalPipeline:
     score it is reading lives on.
     """
 
-    def __init__(self) -> None:
-        self.vector_store = ChromaVectorStore()
-        self.bm25_index = BM25Index()
+    def __init__(self, *, pinned: str | None = None) -> None:
+        self._lock = threading.Lock()
+        self._managed = (snapshot.root() / "active.json").exists()
+        self._pinned = pinned
+        if self._managed or pinned:
+            manifest = snapshot.current()
+            if pinned and pinned != manifest["snapshot"]:
+                raise ValueError("Evaluation snapshot changed")
+            self._generation = manifest["generation"]
+            self.bm25_index, self.vector_store = snapshot.open_pair(manifest)
+        else:
+            # Compatibility for explicit, unversioned test and library stores.
+            # The HTTP lifespan requires a published snapshot.
+            self.vector_store = ChromaVectorStore()
+            self.bm25_index = BM25Index()
+            self.bm25_index.load()
         self.reranker = CrossEncoderReranker()
 
-        loaded = self.bm25_index.load()
-        if not loaded:
-            logger.warning("BM25 index not found — run `python -m scripts.ingest` first.")
+    def pair(self):
+        if not getattr(self, "_managed", False) or self._pinned:
+            return self.bm25_index, self.vector_store
+        with self._lock:
+            manifest = snapshot.current()
+            if self._generation != manifest["generation"]:
+                self.bm25_index, self.vector_store = snapshot.open_pair(manifest)
+                self._generation = manifest["generation"]
+            for path in ("bm25/documents.json", "vector/chroma.sqlite3"):
+                if not (snapshot.directory(manifest) / path).is_file():
+                    raise ValueError("Missing search generation")
+            return self.bm25_index, self.vector_store
 
-    # ------------------------------------------------------------------
     def retrieve(
         self,
         query: str,
@@ -49,18 +73,17 @@ class RetrievalPipeline:
         rewritten = rewrite_query(query) if use_rewriting else query
 
         # 2. BM25 retrieval
-        bm25_results = self.bm25_index.query(rewritten, top_k=k_ret)
+        bm25, vector = self.pair()
+        bm25_results = bm25.query(rewritten, top_k=k_ret)
         logger.info(f"BM25: {len(bm25_results)} results")
 
         # 3. Vector retrieval
-        vector_results = self.vector_store.query(rewritten, top_k=k_ret)
+        vector_results = vector.query(rewritten, top_k=k_ret)
         logger.info(f"Vector: {len(vector_results)} results")
 
         # 4. RRF fusion
         fused = rrf_fusion(bm25_results, vector_results, k=settings.rrf_k)
-        logger.info(
-            f"RRF fusion: {len(fused)} candidates", extra={"rrf_k": settings.rrf_k}
-        )
+        logger.info(f"RRF fusion: {len(fused)} candidates", extra={"rrf_k": settings.rrf_k})
 
         # 5. Cross-encoder reranking — with optional adaptive / skip policies.
         # Signals used by the policies are model-free and come from stages 2-4.
@@ -109,7 +132,7 @@ class RetrievalPipeline:
             "vector_results": vector_results,
             "fused_results": fused,
             "reranked_results": reranked,
-            "final_chunks": final_chunks,
+            "final_chunks": with_context(bm25, final_chunks),
         }
         result["confidence"] = conf.extract_signals(result)
         return result

@@ -12,7 +12,7 @@ data (no fit-and-report-on-the-same-set leakage):
       * ce_top1   (refitted threshold, same signal as baseline)
       * vec_top1  (paraphrase-robust vector similarity)
       * OR-rule   (answer if ce_top1 >= t_ce OR vec_top1 >= t_vec)
-    Metric: in-scope answer rate (want high), out-of-scope refusal rate (want
+    Metric: positive openings (want high), negative closures rate (want
     high), balanced accuracy, Youden's J.
 
     NOTE ON TERMINOLOGY: this fits a decision *threshold*, it does not calibrate
@@ -29,7 +29,7 @@ data (no fit-and-report-on-the-same-set leakage):
     Also reports how often the cross-encoder could be skipped entirely on strong
     retriever agreement (a latency win).
 
-The pipeline is run once and cached to data/eval/calibration_cache.json, so
+The pipeline is run once and cached to runs/v2/calibration_cache.json, so
 re-runs (and threshold experimentation) are instant.
 
 Usage:
@@ -37,6 +37,7 @@ Usage:
     python -m scripts.calibrate_gate --k 5 --folds 6
     python -m scripts.calibrate_gate --refresh          # ignore the cache
 """
+
 from __future__ import annotations
 
 import argparse
@@ -58,7 +59,7 @@ load_dotenv()
 
 logger = get_logger("calibrate_gate")
 
-CACHE_PATH = "data/eval/calibration_cache.json"
+CACHE_PATH = "runs/v2/calibration_cache.json"
 
 # A fitted threshold at or below this is indistinguishable from "always answer",
 # i.e. the signal carries no usable separation.
@@ -69,14 +70,15 @@ def _ids(results) -> list[str]:
     return [c.chunk_id or f"_{i}" for i, c in enumerate(results)]
 
 
-def build_cache(eval_path: str, k: int) -> list[dict]:
+def build_cache(eval_path: str, k: int, key: str, cache_path: str) -> list[dict]:
     """Run the pipeline once per query; record signals, orders, labels, latency."""
-    with open(eval_path, encoding="utf-8") as f:
-        eval_set = json.load(f)
+    from src.evaluation.identity import checked_rows
+
+    eval_set = checked_rows(eval_path)
 
     from src.retrieval.pipeline import RetrievalPipeline
 
-    pipeline = RetrievalPipeline()
+    pipeline = RetrievalPipeline(pinned=eval_set[0]["snapshot"])
     if not pipeline.bm25_index.is_ready or pipeline.vector_store.get_collection_count() == 0:
         logger.error("Index empty — run `python -m scripts.ingest` first.")
         sys.exit(1)
@@ -96,6 +98,8 @@ def build_cache(eval_path: str, k: int) -> list[dict]:
         rows.append(
             {
                 "id": item.get("id", ""),
+                "family": item["family"],
+                "provenance": item["provenance"],
                 "in_scope": bool(item.get("in_scope", True)),
                 "relevant": list(item.get("relevant_chunk_ids", [])),
                 "signals": sig,
@@ -107,22 +111,29 @@ def build_cache(eval_path: str, k: int) -> list[dict]:
         if i % 10 == 0:
             logger.info(f"  cached {i}/{len(eval_set)} queries")
 
-    os.makedirs(os.path.dirname(CACHE_PATH), exist_ok=True)
-    with open(CACHE_PATH, "w", encoding="utf-8") as f:
-        json.dump({"k": k, "rows": rows}, f, indent=2)
-    logger.info(f"Cached {len(rows)} queries -> {CACHE_PATH}")
+    os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+    with open(cache_path, "w", encoding="utf-8") as f:
+        json.dump({"k": k, "key": key, "rows": rows}, f, indent=2)
+    logger.info(f"Cached {len(rows)} queries -> {cache_path}")
     return rows
 
 
-def load_or_build(eval_path: str, k: int, refresh: bool) -> list[dict]:
-    if not refresh and os.path.exists(CACHE_PATH):
-        with open(CACHE_PATH, encoding="utf-8") as f:
+def load_or_build(
+    eval_path: str, k: int, refresh: bool, n_folds: int = 6, cache_path: str | None = None
+) -> list[dict]:
+    cache_path = cache_path or CACHE_PATH
+    from src.evaluation.identity import checked_rows, fingerprint, grouped_folds
+
+    data = checked_rows(eval_path)
+    key = fingerprint(data, k, grouped_folds(data, n_folds))
+    if not refresh and os.path.exists(cache_path):
+        with open(cache_path, encoding="utf-8") as f:
             cached = json.load(f)
-        if cached.get("k") == k:
+        if cached.get("key") == key and cached.get("k") == k:
             logger.info(f"Loaded {len(cached['rows'])} queries from cache")
             return cached["rows"]
-        logger.info("Cache k mismatch — rebuilding")
-    return build_cache(eval_path, k)
+        logger.info("Cache identity mismatch — rebuilding")
+    return build_cache(eval_path, k, key, cache_path)
 
 
 # ── Experiment A: gate threshold selection (cross-validated) ─────────────────
@@ -179,9 +190,7 @@ def cv_gate(rows: list[dict], folds: list[list[int]]) -> dict[str, dict]:
             "out_of_scope_refusal_rate": base.out_of_scope_refusal_rate,
             "balanced_accuracy": base.balanced_accuracy,
             "youden_j": base.youden_j,
-            "in_scope_ci": list(
-                wilson_ci(round(base.in_scope_answer_rate * n_in), n_in)
-            ),
+            "in_scope_ci": list(wilson_ci(round(base.in_scope_answer_rate * n_in), n_in)),
             "out_of_scope_ci": list(
                 wilson_ci(round(base.out_of_scope_refusal_rate * n_oos), n_oos)
             ),
@@ -208,9 +217,8 @@ def _hit(ids: list[str], relevant: set, k: int) -> float:
 def cv_adaptive(rows: list[dict], folds: list[list[int]], k: int) -> dict[str, dict]:
     in_rows = [r for r in rows if r["in_scope"]]  # recall only meaningful in-scope
     idx = list(range(len(in_rows)))
-    # Re-fold over in-scope rows only (all one class → simple round-robin folds).
-    n_folds = len(folds)
-    in_folds = [idx[j::n_folds] for j in range(n_folds)]
+    indices = {r["id"]: i for i, r in enumerate(in_rows)}
+    in_folds = [[indices[rows[i]["id"]] for i in fold if rows[i]["in_scope"]] for fold in folds]
 
     def per_query(mode: str, indices: list[int], trust: float) -> tuple[list, list]:
         rec, hit = [], []
@@ -245,13 +253,11 @@ def cv_adaptive(rows: list[dict], folds: list[list[int]], k: int) -> dict[str, d
         }
 
     # Adaptive: CV the trust threshold to maximise hit-rate on train folds.
-    ce_vals = sorted({r["signals"]["ce_top1"] for r in in_rows})
-    # List zipped with its own tail — lengths differ by one by design.
-    mids = [(a + b) / 2 for a, b in zip(ce_vals, ce_vals[1:], strict=False)]
-    cand = [0.0, *mids, 1.01]
     recs, hits, chosen = [], [], []
     for test in in_folds:
         train = [i for i in idx if i not in set(test)]
+        ce_vals = sorted({in_rows[i]["signals"]["ce_top1"] for i in train})
+        cand = [0.0, *[(a + b) / 2 for a, b in zip(ce_vals, ce_vals[1:], strict=False)], 1.01]
         best_t, best_h = 0.0, -1.0
         for t in cand:
             _, h = recall("adaptive", train, t)
@@ -272,9 +278,7 @@ def cv_adaptive(rows: list[dict], folds: list[list[int]], k: int) -> dict[str, d
     # Latency win: how often could the cross-encoder be skipped on agreement alone?
     skip_rrf_t = settings.skip_rrf_threshold
     skippable = sum(
-        conf.should_skip_reranker(
-            r["signals"]["agreement"], r["signals"]["rrf_top1"], skip_rrf_t
-        )
+        conf.should_skip_reranker(r["signals"]["agreement"], r["signals"]["rrf_top1"], skip_rrf_t)
         for r in rows
     )
     out["_reranker_skippable_on_agreement"] = {
@@ -296,14 +300,11 @@ def _ci(bounds) -> str:
 
 
 def _mode_row(name: str, m: dict) -> str:
-    return (
-        f"| {name} | {m['recall@k']:.3f} | {_ci(m['recall_ci'])} | "
-        f"{_fmt_pct(m['hit_rate@k'])} |"
-    )
+    return f"| {name} | {m['recall@k']:.3f} | {_ci(m['recall_ci'])} | {_fmt_pct(m['hit_rate@k'])} |"
 
 
 LABEL = {
-    "baseline_ce_fixed_0.3": "cross-encoder @ 0.3 (baseline)",
+    "baseline_ce_fixed_0.3": f"cross-encoder @ {settings.confidence_threshold} (baseline)",
     "fitted_ce_top1": "cross-encoder, fitted τ",
     "fitted_vec_top1": "vector similarity, fitted τ",
     "fitted_or_rule": "CE OR vector (fitted τ)",
@@ -312,32 +313,46 @@ FITTED_KEYS = ["fitted_ce_top1", "fitted_vec_top1", "fitted_or_rule"]
 
 
 def write_report(
-    gate: dict, adapt: dict, k: int, n: int, n_folds: int, out_dir: str
+    gate: dict,
+    adapt: dict,
+    k: int,
+    n: int,
+    n_folds: int,
+    out_dir: str,
+    kinds: list[str],
+    eval_path: str,
 ) -> None:
     os.makedirs(out_dir, exist_ok=True)
-    with open(
-        os.path.join(out_dir, "calibration_results.json"), "w", encoding="utf-8"
-    ) as f:
-        json.dump({"k": k, "gate": gate, "adaptive": adapt}, f, indent=2)
+    with open(os.path.join(out_dir, "calibration_results.json"), "w", encoding="utf-8") as f:
+        json.dump(
+            {
+                "k": k,
+                "gate": gate,
+                "adaptive": adapt,
+                "provenance": kinds,
+                "folds": n_folds,
+                "threshold": settings.confidence_threshold,
+            },
+            f,
+            indent=2,
+        )
 
     base = gate["baseline_ce_fixed_0.3"]
     n_in, n_oos = gate["n_in_scope"], gate["n_out_of_scope"]
     lines = [
         "# Gate Threshold Fitting & Adaptive Reranking",
         "",
-        f"Cross-validated ({n_folds}-fold, stratified) over the hand-written eval "
-        f"set (n={n}: {n_in} in-scope, {n_oos} out-of-scope). Every non-baseline "
-        "number is measured on the **held-out** fold, so thresholds are never "
-        "scored on the data that chose them.",
-        "",
-        "> This fits a decision **threshold**. It is not probability calibration: "
-        "the cross-encoder score is a sigmoid-rescaled ranking logit, not a "
-        "calibrated probability, and no reliability diagram / ECE / Brier score is "
-        "computed here.",
+        f"Sources by row metadata — {', '.join(kinds)}. {n} development questions "
+        f"({n_in} positive, {n_oos} negative).",
+        f"Fitted rules use {n_folds} grouped folds. The grid is derived on training data "
+        "and evaluated on the remaining fold. Fitted gate rates average folds. "
+        "The fixed gate uses all rows directly.",
+        "This measures ranking and gate decisions only. No generation, probability "
+        "calibration or independent holdout is measured.",
         "",
         "## Experiment A — Refusal gate",
         "",
-        "| Gate | In-scope answer rate | Out-of-scope refusal | Balanced acc. | Youden J |",
+        "| Gate | Positive gate openings | Negative gate closures | Balanced acc. | Youden J |",
         "|------|---------------------:|---------------------:|--------------:|---------:|",
     ]
     for key in ["baseline_ce_fixed_0.3", *FITTED_KEYS]:
@@ -350,57 +365,14 @@ def write_report(
 
     lines += [
         "",
-        f"Baseline 95% CIs — in-scope answer rate {_ci(base['in_scope_ci'])} "
-        f"(n={n_in}); out-of-scope refusal {_ci(base['out_of_scope_ci'])} "
+        f"Baseline 95% CIs — positive openings {_ci(base['in_scope_ci'])} "
+        f"(n={n_in}); negative closures {_ci(base['out_of_scope_ci'])} "
         f"(n={n_oos}).",
         "",
     ]
 
-    # Report the actual winner (max held-out Youden J), not a preordained one.
-    best_key = max(FITTED_KEYS, key=lambda kk: gate[kk]["youden_j"])
-    best = gate[best_key]
-    degenerate = [k2 for k2 in FITTED_KEYS if gate[k2].get("degenerate")]
-
-    if gate[best_key].get("degenerate"):
-        lines += [
-            "**Result — negative.** The best held-out rule "
-            f"(*{LABEL[best_key]}*) degenerates: every fold selected a threshold "
-            f"of ≈0 (`{gate[best_key]['fold_params']}`), which means \"always "
-            "answer\". The cross-encoder score has no usable separating power "
-            "between in-scope and out-of-scope queries on this distribution, so a "
-            "threshold gate on it is not viable. The gate is left at the fixed "
-            f"{settings.confidence_threshold} default and is documented as a "
-            "limitation rather than presented as a tuned component.",
-            "",
-        ]
-    else:
-        lift = best["in_scope_answer_rate"] - base["in_scope_answer_rate"]
-        oos_drop = (
-            base["out_of_scope_refusal_rate"] - best["out_of_scope_refusal_rate"]
-        )
-        lines += [
-            f"**Result:** the best held-out gate (*{LABEL[best_key]}*) moves the "
-            f"in-scope answer rate {_fmt_pct(base['in_scope_answer_rate'])} → "
-            f"{_fmt_pct(best['in_scope_answer_rate'])} ({lift * 100:+.0f} pts), "
-            f"and out-of-scope refusal "
-            f"{_fmt_pct(base['out_of_scope_refusal_rate'])} → "
-            f"{_fmt_pct(best['out_of_scope_refusal_rate'])} "
-            f"({-oos_drop * 100:+.0f} pts). Where to sit on that curve is a cost "
-            "decision (false answer vs false refusal).",
-            "",
-        ]
-    if degenerate:
-        lines += [
-            "Degenerate (τ ≈ 0, i.e. \"always answer\") rules: "
-            + ", ".join(LABEL[d] for d in degenerate)
-            + ".",
-            "",
-        ]
     lines += [
-        f"**Caveat:** only {n_oos} out-of-scope probes, so the refusal-rate column "
-        f"is coarse — each CV fold sees ~{max(1, n_oos // n_folds)}. The "
-        f"{n_in}-question in-scope side is the more reliable half, and even it has "
-        "intervals tens of points wide.",
+        "Compare both error directions. Grouping and label review are preliminary.",
         "",
         "## Experiment B — Adaptive reranking",
         "",
@@ -414,68 +386,42 @@ def write_report(
         _mode_row("Adaptive (trust CE only when confident)", adapt["adaptive"]),
         "",
     ]
-    rrf_r = adapt["rrf_only"]["recall@k"]
-    full_r = adapt["full_rerank"]["recall@k"]
-    adpt_r = adapt["adaptive"]["recall@k"]
     skip = adapt["_reranker_skippable_on_agreement"]
-    modes = [("rrf_only", rrf_r), ("full_rerank", full_r), ("adaptive", adpt_r)]
-    best_mode, best_recall = max(modes, key=lambda t: t[1])
-    if best_mode == "rrf_only":
-        lines += [
-            f"**Result — negative for adaptive reranking.** Deleting the "
-            f"cross-encoder entirely (RRF only, {rrf_r:.3f}) beats both adaptive "
-            f"({adpt_r:.3f}) and always-on rerank ({full_r:.3f}). The adaptive "
-            "policy was hypothesised to cut latency without losing recall; it "
-            "loses to the simpler baseline it was meant to improve on, so it is "
-            "not a contribution. It stays behind a default-off flag for "
-            "investigation on a larger eval set — the intervals above overlap, so "
-            "the ordering itself is not established at this sample size.",
-            "",
-        ]
-    else:
-        lines += [
-            f"**Result:** `{best_mode}` scores highest (recall {best_recall:.3f}). "
-            "The confidence intervals overlap, so treat the ordering as suggestive "
-            "rather than established at this sample size.",
-            "",
-        ]
     lines += [
-        f"Separately, the cross-encoder could be skipped entirely on "
-        f"{skip['count']}/{skip['of_total']} ({_fmt_pct(skip['pct'])}) queries where "
-        "BM25 and vector already agree on the top document — a latency saving with "
-        "no reranking cost on those queries.",
+        f"Agreement would allow skipping reranking on {skip['count']}/{skip['of_total']} "
+        "queries. The effect on final quality and latency requires a separate measurement.",
         "",
-        "---",
-        "_Reproduce: `python -m scripts.calibrate_gate --k "
-        f"{k} --folds {n_folds}`. Signals and orders are cached in "
-        "`data/eval/calibration_cache.json`._",
+        f"Run `python -m scripts.calibrate_gate --eval {eval_path} --k {k} "
+        f"--folds {n_folds} --out-dir {out_dir}`.",
     ]
     md = "\n".join(lines)
-    with open(
-        os.path.join(out_dir, "calibration_report.md"), "w", encoding="utf-8"
-    ) as f:
+    with open(os.path.join(out_dir, "calibration_report.md"), "w", encoding="utf-8") as f:
         f.write(md)
     print("\n" + md)
     logger.info(f"Wrote {out_dir}/calibration_report.md and calibration_results.json")
 
 
 def main(eval_path: str, k: int, n_folds: int, refresh: bool, out_dir: str) -> None:
-    rows = load_or_build(eval_path, k, refresh)
-    labels = [r["in_scope"] for r in rows]
-    folds = conf.stratified_folds(labels, n_folds)
+    from src.evaluation.identity import grouped_folds
+
+    rows = load_or_build(
+        eval_path, k, refresh, n_folds, os.path.join(out_dir, "calibration_cache.json")
+    )
+    folds = grouped_folds(rows, n_folds)
     gate = cv_gate(rows, folds)
     adapt = cv_adaptive(rows, folds, k)
-    write_report(gate, adapt, k, len(rows), n_folds, out_dir)
+    kinds = sorted({r["provenance"] for r in rows})
+    write_report(gate, adapt, k, len(rows), n_folds, out_dir, kinds, eval_path)
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(
         description="Fit the refusal gate threshold + evaluate adaptive reranking"
     )
-    p.add_argument("--eval", default="data/eval/qa_handwritten.json")
+    p.add_argument("--eval", default="runs/v2/manual.json")
     p.add_argument("--k", type=int, default=5)
     p.add_argument("--folds", type=int, default=6)
     p.add_argument("--refresh", action="store_true", help="Ignore the cached signals")
-    p.add_argument("--out-dir", default="data/eval")
+    p.add_argument("--out-dir", default="runs/v2")
     args = p.parse_args()
     main(args.eval, args.k, args.folds, args.refresh, args.out_dir)

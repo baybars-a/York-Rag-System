@@ -56,9 +56,9 @@
   --color-grounded: var(--grounded);
   --color-caution: var(--caution);
 
-  --font-display: var(--font-newsreader), Georgia, serif;
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), monospace;
+  --font-display: Georgia, Georgia, serif;
+  --font-sans: Arial, system-ui, sans-serif;
+  --font-mono: Consolas, monospace;
 }
 
 /* ── Base ──────────────────────────────────────────────────────────────────*/
@@ -81,6 +81,7 @@ body {
 }
 
 /* Answer prose */
+main, .prose-answer { overflow-wrap: anywhere; min-width: 0; }
 .prose-answer {
   max-width: var(--measure);
   font-size: 17px;

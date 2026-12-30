@@ -1,41 +1,5 @@
-#!/usr/bin/env python3
-"""
-Failure-mode analysis for the retrieval + refusal pipeline.
+"""Document hit and gate decisions. No generated answers are scored."""
 
-Where the ablation benchmark answers "how good are the numbers?", this answers
-"*when the system is wrong, why?*" — the more useful question for deciding what
-to fix next. Every question is placed in exactly one bucket with a precise,
-mechanical definition (no human judgement, fully reproducible).
-
-Ground truth is document-level (see build_handwritten_eval.py): a "hit" means a
-chunk from an acceptable source document appears at the given rank. Definitions
-below are stated in terms of where the ground-truth chunk sits in each stage.
-
-In-scope buckets (single label, checked in priority order):
-  success          — a relevant chunk is in the final top-k AND the refusal gate
-                     is open (the system would answer, correctly).
-  false_refusal    — a relevant chunk IS in the final top-k, but the gate closed
-                     (top relevance < threshold): retrieval was right, the gate
-                     was wrong. Symptom of a mis-calibrated threshold.
-  rerank_demotion  — a relevant chunk was in the fused candidate pool but did not
-                     survive into the final top-k: the cross-encoder ranked it out.
-  retrieval_miss   — no relevant chunk was retrieved by BM25 *or* vector search
-                     within top_k_retrieve: the candidate pool never contained the
-                     answer, so nothing downstream could recover it.
-
-Out-of-scope buckets:
-  correct_refusal  — gate closed on an out-of-scope question (desired).
-  false_answer     — gate open on an out-of-scope question (would hallucinate).
-
-Each miss/demotion also records which retriever(s) *did* surface the answer
-(bm25 / vector / neither), which quantifies how often hybrid retrieval rescues a
-query one retriever alone would have missed.
-
-Usage:
-    python -m scripts.build_handwritten_eval            # build labels first
-    python -m scripts.error_analysis                    # analyse at k=5
-    python -m scripts.error_analysis --k 5 --eval data/eval/qa_handwritten.json
-"""
 from __future__ import annotations
 
 import argparse
@@ -66,12 +30,13 @@ def _hit(ids: list[str], relevant: set[str], k: int | None = None) -> bool:
 
 
 def run(eval_path: str, k: int, out_dir: str) -> None:
-    with open(eval_path, encoding="utf-8") as f:
-        eval_set = json.load(f)
+    from src.evaluation.identity import checked_rows
+
+    eval_set = checked_rows(eval_path)
 
     from src.retrieval.pipeline import RetrievalPipeline
 
-    pipeline = RetrievalPipeline()
+    pipeline = RetrievalPipeline(pinned=eval_set[0]["snapshot"])
     if not pipeline.bm25_index.is_ready or pipeline.vector_store.get_collection_count() == 0:
         logger.error("Index empty — run `python -m scripts.ingest` before analysing.")
         sys.exit(1)
@@ -81,8 +46,8 @@ def run(eval_path: str, k: int, out_dir: str) -> None:
 
     in_buckets: Counter = Counter()
     oos_buckets: Counter = Counter()
-    rescue: Counter = Counter()          # which retriever caught a demoted/missed answer
-    records: list[dict] = []             # per-question detail for the report
+    rescue: Counter = Counter()  # which retriever caught a demoted/missed answer
+    records: list[dict] = []  # per-question detail for the report
 
     n_in = sum(1 for e in eval_set if e.get("in_scope", True))
     n_oos = len(eval_set) - n_in
@@ -101,7 +66,7 @@ def run(eval_path: str, k: int, out_dir: str) -> None:
         gate_open = not refused
 
         if not item.get("in_scope", True):
-            bucket = "correct_refusal" if not gate_open else "false_answer"
+            bucket = "correct_refusal" if not gate_open else "negative_open"
             oos_buckets[bucket] += 1
             records.append({"id": item.get("id", ""), "scope": "oos", "bucket": bucket})
             continue
@@ -110,14 +75,17 @@ def run(eval_path: str, k: int, out_dir: str) -> None:
         in_bm25 = _hit(_ids(res["bm25_results"]), relevant)
         in_vector = _hit(_ids(res["vector_results"]), relevant)
         in_fused = _hit(_ids(res["fused_results"]), relevant)
+        before = _hit(_ids(res["fused_results"]), relevant, k)
         in_final = _hit(_ids(final), relevant, k)
 
         if in_final and gate_open:
             bucket = "success"
         elif in_final and not gate_open:
             bucket = "false_refusal"
-        elif in_fused:
+        elif before:
             bucket = "rerank_demotion"
+        elif in_fused:
+            bucket = "pool_miss"
         else:
             bucket = "retrieval_miss"
 
@@ -138,6 +106,18 @@ def run(eval_path: str, k: int, out_dir: str) -> None:
             {
                 "id": item.get("id", ""),
                 "scope": "in",
+                "rrf_hit": before,
+                "rrf_rank": next(
+                    (j for j, c in enumerate(res["fused_results"], 1) if c.chunk_id in relevant),
+                    None,
+                ),
+                "final_rank": next(
+                    (j for j, c in enumerate(final, 1) if c.chunk_id in relevant), None
+                ),
+                "family": item["family"],
+                "provenance": item["provenance"],
+                "ce_hit": in_final,
+                "gate_open": gate_open,
                 "bucket": bucket,
                 "top_relevance": round(top_score, 3) if final else None,
                 "in_bm25": in_bm25,
@@ -183,11 +163,12 @@ def _write_report(out_dir, k, threshold, n_in, n_oos, in_b, oos_b, rescue, recor
             indent=2,
         )
 
-    order = ["success", "false_refusal", "rerank_demotion", "retrieval_miss"]
+    order = ["success", "false_refusal", "rerank_demotion", "pool_miss", "retrieval_miss"]
     labels = {
-        "success": "Correct — relevant chunk in top-k and gate open",
-        "false_refusal": "False refusal — retrieved, but gate wrongly closed",
-        "rerank_demotion": "Reranker demotion — in candidate pool, ranked out of top-k",
+        "success": "Accepted document in top-k and gate open",
+        "false_refusal": "Document hit and gate closed",
+        "rerank_demotion": "RRF top-k hit lost after reranking",
+        "pool_miss": "In pool but outside both top-k lists",
         "retrieval_miss": "Retrieval miss — neither BM25 nor vector surfaced it",
     }
     n_fail = n_in - in_b.get("success", 0)
@@ -195,10 +176,10 @@ def _write_report(out_dir, k, threshold, n_in, n_oos, in_b, oos_b, rescue, recor
     lines = [
         "# Failure-Mode Analysis",
         "",
-        f"Hand-written eval set: **{n_in} in-scope** + **{n_oos} out-of-scope** "
+        f"Evaluation set: **{n_in} in-scope** + **{n_oos} out-of-scope** "
         f"questions, evaluated at **k = {k}** with refusal threshold "
-        f"**{threshold}**. Questions are paraphrased so they do not share "
-        "vocabulary with their source policy; ground truth is document-level.",
+        f"**{threshold}**. These are retrieval proxies. "
+        "Ground truth is document-level.",
         "",
         "## In-scope outcomes",
         "",
@@ -210,7 +191,7 @@ def _write_report(out_dir, k, threshold, n_in, n_oos, in_b, oos_b, rescue, recor
         lines.append(f"| {labels[b]} | {c} | {_pct(c, n_in)} | {_pct_ci(c, n_in)} |")
     lines += [
         "",
-        f"**Overall success rate: {_pct(in_b.get('success', 0), n_in)}** "
+        f"**Document hit and gate open: {_pct(in_b.get('success', 0), n_in)}** "
         f"({in_b.get('success', 0)}/{n_in}, 95% CI {_pct_ci(in_b.get('success', 0), n_in)}).",
         "",
     ]
@@ -222,7 +203,7 @@ def _write_report(out_dir, k, threshold, n_in, n_oos, in_b, oos_b, rescue, recor
             "| Failure mode | Count | % of failures |",
             "|--------------|------:|--------------:|",
         ]
-        for b in ["retrieval_miss", "rerank_demotion", "false_refusal"]:
+        for b in ["retrieval_miss", "pool_miss", "rerank_demotion", "false_refusal"]:
             c = in_b.get(b, 0)
             lines.append(f"| {labels[b].split(' — ')[0]} | {c} | {_pct(c, n_fail)} |")
         lines.append("")
@@ -250,16 +231,16 @@ def _write_report(out_dir, k, threshold, n_in, n_oos, in_b, oos_b, rescue, recor
         "## Refusal gate (out-of-scope)",
         "",
         f"n = {n_oos}. At this sample size the intervals below span most of the "
-        "range — read them as \"we do not yet know\", not as a measured rate.",
+        'range — read them as "we do not yet know", not as a measured rate.',
         "",
         "| Outcome | Count | % of out-of-scope | 95% CI |",
         "|---------|------:|------------------:|:------:|",
         f"| Correct refusal | {oos_b.get('correct_refusal', 0)} | "
         f"{_pct(oos_b.get('correct_refusal', 0), n_oos)} | "
         f"{_pct_ci(oos_b.get('correct_refusal', 0), n_oos)} |",
-        f"| False answer (would hallucinate) | {oos_b.get('false_answer', 0)} | "
-        f"{_pct(oos_b.get('false_answer', 0), n_oos)} | "
-        f"{_pct_ci(oos_b.get('false_answer', 0), n_oos)} |",
+        f"| Negative gate open (generation unscored) | {oos_b.get('negative_open', 0)} | "
+        f"{_pct(oos_b.get('negative_open', 0), n_oos)} | "
+        f"{_pct_ci(oos_b.get('negative_open', 0), n_oos)} |",
         "",
         "## Per-question detail",
         "",
@@ -291,8 +272,8 @@ def _write_report(out_dir, k, threshold, n_in, n_oos, in_b, oos_b, rescue, recor
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Retrieval/refusal failure-mode analysis")
-    p.add_argument("--eval", default="data/eval/qa_handwritten.json")
+    p.add_argument("--eval", default="runs/v2/manual.json")
     p.add_argument("--k", type=int, default=5)
-    p.add_argument("--out-dir", default="data/eval")
+    p.add_argument("--out-dir", default="runs/v2")
     args = p.parse_args()
     run(args.eval, args.k, args.out_dir)

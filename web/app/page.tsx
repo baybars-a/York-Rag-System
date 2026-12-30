@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSession } from "next-auth/react";
 import { useChat } from "@/lib/useChat";
 import { TopBar } from "@/components/TopBar";
 import { Hero } from "@/components/Hero";
@@ -9,13 +10,32 @@ import { Composer } from "@/components/Composer";
 import { HistoryDrawer } from "@/components/HistoryDrawer";
 
 export default function Home() {
-  const { turns, busy, conversationId, send, stop, reset, load } = useChat();
+  const { data, status } = useSession();
+  if (status === "loading")
+    return (
+      <main role="status" className="p-6">
+        Checking session…
+      </main>
+    );
+  const owner = data?.user?.id;
+  return <Workspace key={owner ?? "guest"} owner={owner} />;
+}
+
+function Workspace({ owner }: { owner?: string }) {
+  const { turns, busy, conversationId, notice, send, stop, reset, load } =
+    useChat(owner);
   const [historyOpen, setHistoryOpen] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const hasConversation = turns.length > 0;
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const last = turns.at(-1);
+    if (last?.answer?.status === "answer") {
+      // A long extract must open at its heading and source notice.
+      document.getElementById("turn-" + last.id)?.scrollIntoView({ block: "start" });
+    } else {
+      endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
   }, [turns]);
 
   return (
@@ -27,7 +47,16 @@ export default function Home() {
       />
 
       <main className="flex-1">
-        {hasConversation ? <Conversation turns={turns} /> : <Hero onPick={send} />}
+        {notice && (
+          <p role="status" className="text-center">
+            {notice}
+          </p>
+        )}
+        {hasConversation ? (
+          <Conversation turns={turns} />
+        ) : (
+          <Hero onPick={send} />
+        )}
         <div ref={endRef} />
       </main>
 
@@ -39,6 +68,7 @@ export default function Home() {
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}
         onSelect={load}
+        onDeleted={reset}
         currentId={conversationId}
       />
     </div>

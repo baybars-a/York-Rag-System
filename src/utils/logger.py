@@ -9,12 +9,32 @@ from typing import Any
 # Standard LogRecord attributes that are NOT user-supplied extras.
 # Python's logging merges extra={} kwargs directly into record.__dict__,
 # so we recover them by excluding every built-in key.
-_BUILTIN_LOG_ATTRS = frozenset({
-    "name", "msg", "args", "levelname", "levelno", "pathname", "filename",
-    "module", "exc_info", "exc_text", "stack_info", "lineno", "funcName",
-    "created", "msecs", "relativeCreated", "thread", "threadName",
-    "processName", "process", "message", "taskName",
-})
+_BUILTIN_LOG_ATTRS = frozenset(
+    {
+        "name",
+        "msg",
+        "args",
+        "levelname",
+        "levelno",
+        "pathname",
+        "filename",
+        "module",
+        "exc_info",
+        "exc_text",
+        "stack_info",
+        "lineno",
+        "funcName",
+        "created",
+        "msecs",
+        "relativeCreated",
+        "thread",
+        "threadName",
+        "processName",
+        "process",
+        "message",
+        "taskName",
+    }
+)
 
 
 class JSONFormatter(logging.Formatter):
@@ -38,6 +58,8 @@ def get_logger(name: str) -> logging.Logger:
         handler = logging.StreamHandler(sys.stdout)
         handler.setFormatter(JSONFormatter())
         logger.addHandler(handler)
-        logger.setLevel(logging.INFO)
+        from src.config.settings import settings
+
+        logger.setLevel(settings.log_level.upper())
         logger.propagate = False
     return logger

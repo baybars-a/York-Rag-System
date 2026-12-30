@@ -1,42 +1,9 @@
-#!/usr/bin/env python3
+"""Compare component hit rates on the same queries with an explicit cost heuristic.
+
+This ranking-only decision does not establish evidence quality or replace the
+serving gate. Unknown costs cannot justify removal for cost.
 """
-Decide whether the cross-encoder and BM25 earn their place. Output a verdict.
 
-The ablation report shows point estimates and intervals. This script turns that
-into a decision, because "78% vs 78%, intervals overlap, retained behind a flag"
-is not an answer — it is a deferral, and it costs 3 seconds per query to keep
-deferring.
-
-Method
-------
-Both components are compared on the SAME queries, so the comparison is paired.
-That matters: an unpaired comparison of two 78% rates over 36 queries has no
-power at all, while a paired test asks the much sharper question "on the queries
-where the two configurations *differ*, which one wins?" — the standard exact test
-for that is McNemar's, on the discordant pairs only.
-
-For each component we compute, at the chosen k:
-  * paired hit-rate difference with a bootstrap CI over queries
-  * McNemar's exact test on discordant queries
-  * the measured latency cost from data/eval/latency_results.json
-  * a decision rule that accounts for cost, not just significance
-
-Decision rule
--------------
-  KEEP     the component wins significantly (p < 0.05)
-  REMOVE   the component loses significantly, OR the difference is not
-           significant and the component costs meaningful latency
-  KEEP     not significant and the component is ~free (nothing to gain by
-           removing it, and it may help on query types this set misses)
-
-The middle branch is the important one. A component that cannot be shown to help
-and costs 98% of the retrieval budget should be removed on cost grounds; the
-burden of proof is on the expensive thing.
-
-Usage:
-    python -m scripts.decide_components --k 5
-    python -m scripts.decide_components --eval data/eval/qa_combined.json --k 5
-"""
 from __future__ import annotations
 
 import argparse
@@ -82,12 +49,10 @@ def _paired_compare(
     without_ids: list[list[str]],
     relevant: list[set[str]],
     k: int,
-    cost_ms: float,
+    cost_ms: float | None,
 ) -> dict:
     with_hits = [hit_rate_at_k(r, rel, k) for r, rel in zip(with_ids, relevant, strict=True)]
-    without_hits = [
-        hit_rate_at_k(r, rel, k) for r, rel in zip(without_ids, relevant, strict=True)
-    ]
+    without_hits = [hit_rate_at_k(r, rel, k) for r, rel in zip(without_ids, relevant, strict=True)]
 
     only_with = sum(1 for a, b in zip(with_hits, without_hits, strict=True) if a > b)
     only_without = sum(1 for a, b in zip(with_hits, without_hits, strict=True) if b > a)
@@ -102,15 +67,17 @@ def _paired_compare(
         verdict, why = "KEEP", "measurably improves hit-rate"
     elif significant and only_without > only_with:
         verdict, why = "REMOVE", "measurably reduces hit-rate"
+    elif cost_ms is None:
+        verdict, why = "UNDECIDED", "missing matched timing, cost unknown"
     elif cost_ms > FREE_MS:
         verdict, why = (
             "REMOVE",
-            f"no measurable benefit and costs {cost_ms:.0f} ms/query",
+            f"inconclusive hit difference and costs {cost_ms:.0f} ms/query",
         )
     else:
         verdict, why = (
             "KEEP",
-            f"no measurable benefit but effectively free ({cost_ms:.1f} ms/query)",
+            f"inconclusive hit difference but effectively free ({cost_ms:.1f} ms/query)",
         )
 
     return {
@@ -136,8 +103,9 @@ def _ids(chunks) -> list[str]:
 
 
 def run(eval_path: str, k: int, out_dir: str) -> None:
-    with open(eval_path, encoding="utf-8") as f:
-        eval_set = json.load(f)
+    from src.evaluation.identity import checked_rows
+
+    eval_set = checked_rows(eval_path)
     in_scope = [e for e in eval_set if e.get("in_scope", True)]
     if not in_scope:
         logger.error("No in-scope questions in the eval set.")
@@ -148,13 +116,17 @@ def run(eval_path: str, k: int, out_dir: str) -> None:
     if os.path.exists(lat_path):
         with open(lat_path, encoding="utf-8") as f:
             latency = json.load(f)
-    ce_cost = latency.get("cross_encoder", {}).get("avg_ms", 0.0)
-    bm25_cost = latency.get("bm25", {}).get("avg_ms", 0.0)
+    from src.evaluation.identity import fingerprint
+
+    if latency.get("fingerprint") != fingerprint(eval_set, k, []):
+        latency = {}
+    ce_cost = latency.get("cross_encoder", {}).get("avg_ms")
+    bm25_cost = latency.get("bm25", {}).get("avg_ms")
 
     from src.retrieval.pipeline import RetrievalPipeline
     from src.retrieval.rrf_fusion import rrf_fusion
 
-    pipeline = RetrievalPipeline()
+    pipeline = RetrievalPipeline(pinned=eval_set[0]["snapshot"])
     if not pipeline.bm25_index.is_ready or pipeline.vector_store.get_collection_count() == 0:
         logger.error("Index empty — run `python -m scripts.ingest` first.")
         sys.exit(1)
@@ -205,13 +177,14 @@ def _write_markdown(path: str, results: list[dict], k: int, eval_path: str) -> N
         "|---|---:|---:|---:|:---:|:---:|---:|---:|:---|",
     ]
     for r in results:
+        cost = "unknown" if r["cost_ms_per_query"] is None else f"{r['cost_ms_per_query']:.1f} ms"
         lo, hi = r["difference_ci"]
         lines.append(
             f"| `{r['component']}` | {r['hit_rate_with']:.1%} | "
             f"{r['hit_rate_without']:.1%} | {r['mean_difference']:+.1%} | "
             f"[{lo:+.2f}, {hi:+.2f}] | "
             f"{r['helped_only_by_component']}/{r['hurt_only_by_component']} | "
-            f"{r['mcnemar_p']:.3f} | {r['cost_ms_per_query']:.0f} ms | "
+            f"{r['mcnemar_p']:.3f} | {cost} | "
             f"**{r['verdict']}** — {r['reason']} |"
         )
     lines += [
@@ -239,8 +212,8 @@ def _write_markdown(path: str, results: list[dict], k: int, eval_path: str) -> N
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Decide whether components earn their place")
-    p.add_argument("--eval", default="data/eval/qa_handwritten.json")
+    p.add_argument("--eval", default="runs/v2/manual.json")
     p.add_argument("--k", type=int, default=5)
-    p.add_argument("--out-dir", default="data/eval")
+    p.add_argument("--out-dir", default="runs/v2")
     args = p.parse_args()
     run(args.eval, args.k, args.out_dir)

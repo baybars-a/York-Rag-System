@@ -1,24 +1,11 @@
 import type { Metadata } from "next";
-import { Geist, Newsreader, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
-
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const newsreader = Newsreader({
-  variable: "--font-newsreader",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-});
-const jetbrains = JetBrains_Mono({
-  variable: "--font-jetbrains",
-  subsets: ["latin"],
-  weight: ["400", "500"],
-});
 
 export const metadata: Metadata = {
   title: "York Policy Assistant",
   description:
-    "Grounded, cited answers about York University policies. An unofficial project — not affiliated with or endorsed by York University.",
+    "Retrieved passages about York University policies. An unofficial project — not affiliated with or endorsed by York University.",
   icons: { icon: "/favicon.svg" },
 };
 
@@ -29,11 +16,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={`${geistSans.variable} ${newsreader.variable} ${jetbrains.variable} h-full antialiased`}
-    >
+    <html lang="en" suppressHydrationWarning className="h-full antialiased">
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

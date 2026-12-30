@@ -1,0 +1,77 @@
+{
+  "snapshot": "3121e93b42488f5459b12afd917d22d9488bc8c8d387b744362b2471f5522eab",
+  "generation": "2eea3cc5b69f47a3a7f1101684e4bf65",
+  "legacy_fingerprint": "16258373b7e5904612c42b5e818301b945ed264f2d318b7adcaa9e713eadcc20",
+  "components": {
+    "rows": "5ce8334c06a8b89191d51a0947686da081093b3a7b3317a348839359ad312bc7",
+    "k": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    "split": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "code": "0d294ee4d20aac8d0b4abc9eef1afc5cf21f05e03e87e81e9ef8d8ae3561a421",
+    "packages": "5fc208782b7fa028ce61a32cdf46aeba4c8e467e81f817d475c6dadee369065e",
+    "manifest": "f6811b5f2dc9a09623363aabcad334d715ddb6b04eae455d567554763feee654",
+    "settings": "a1eb6e5fd7e5fd5a5beba0a2aa82482f1749ca12c1ce0676e9254f3437fabcc9"
+  },
+  "index": {
+    "config": "f1099759802c135e6938fbdea90892e3f8afeadac20ea561fbfebb22000f6769",
+    "count": "cf5df267131383187bdb3d2c59a8718e37ac3103ae6612e9ee5fd113a75116e9",
+    "generation": "874320f2a8b7e36cb98920ee757d4ab7561e9b28fe25b53605f742413c8f00eb",
+    "lexical": "91b47fd7282714596f296780d2123f0a80a8958004a7bfc65dc31f1e05056d65",
+    "provenance": "14e58482c5eac3bafeac2ea518daba73c73595af05e0763a7af77f451b2f8808",
+    "snapshot": "1ee4b0004bb350bf810e641b5f4c8226d86110aa64392c9da133038cfc2b3964",
+    "sources": "6814b49447e817f13db8e4f66bff57ca9294f63d6277700b0b7b0be9d7c72112"
+  },
+  "settings": {
+    "llm_model": "0dd18292ee55921706a19481ae017ee3232dec5f1ef6728be974509451c5802a",
+    "ollama_host": "d8f7ff025f973714e302583bfa27361ce286af6b72879a7a0e31caeaefdf70f7",
+    "llm_temperature": "14be4b45f18e0d8c67b4f719b5144eee88497e413709d11d85b096d8e2346310",
+    "llm_max_tokens": "284b7e6d788f363f910f7beb1910473e23ce9d6c871f1ce0f31f22a982d48ad4",
+    "embedding_model": "3324cf362bd09cddea7992bbe1426508236b93efdec220ad12931698b2502a3a",
+    "embedding_max_seq_length": "51e8ea280b44e16934d4d611901f3d3afc41789840acdff81942c2f65009cd52",
+    "index_root": "267061a1a8633192cfcb5b2c841e754b0cf004ce78087a5c03605ba792af821b",
+    "embedding_revision": "9d189a11d4194409dae566ab497461ec086897245542cf22e125b8ebd66fe9bc",
+    "reranker_revision": "c1a84a696856fdc9fdffa8555353d8d13321fb342b51268120f10fa7506c88bc",
+    "chroma_path": "be5e22979ecbce3d0a932e5b55fe7e0704c1101373cb0acb84e2b6182a3e35c9",
+    "bm25_index_path": "e302dcceb848975cdfd96b948458aa90d1adac2ced812f7787842ccb59c095a4",
+    "docs_path": "a53a8c2699de669a6382a0b60f8961fc29bbac5e2a18fe43c17c0c3f96e793b0",
+    "collection_name": "da2d3bcefb8b8870a0355fcc01a4a2df4446287042777471964213578114475b",
+    "chunk_size": "27badc983df1780b60c2b3fa9d3a19a00e46aac798451f0febdca52920faaddf",
+    "chunk_overlap": "d59eced1ded07f84c145592f65bdf854358e009c5cd705f5215bf18697fed103",
+    "top_k_retrieve": "f5ca38f748a1d6eaf726b8a42fb575c3c71f1864a8143301782de13da2d9202b",
+    "top_k_rerank": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+    "rrf_k": "39fa9ec190eee7b6f4dff1100d6343e10918d044c75eac8f9e9a2596173f80c9",
+    "confidence_threshold": "221764976efe04132774d96b0253cc31434c5261737469324f222621baf34b20",
+    "min_display_source_score": "312b95ee5a344d2f7a16ad817ff70788980da6e30b9bb04b651d53847abd476f",
+    "experimental_dense_threshold": "bffb16d6fe1445f051b3cff3025340011b817b391ffc04dcd77d1452efa10c25",
+    "adaptive_rerank": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+    "rerank_trust_threshold": "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84",
+    "rerank_skip_on_agreement": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+    "api_host": "882704996deded13b0c5e7414012aca0ea4752630120e3bbae05ce26da811b14",
+    "api_port": "ad5f9478d603fe97eae2bbff07f76fe7f18610343b5f3bc8e00945ee51b30d2c",
+    "max_query_chars": "40510175845988f13f6162ed8526f0b09f73384467fa855e1e79b44a56562a58",
+    "log_level": "06cbfd138d08326f1907100d1620cf8101616ca28443a569908a10aefab5a530"
+  },
+  "packages": {
+    "transformers": "5.9.0",
+    "sentence-transformers": "5.5.1",
+    "torch": "2.6.0+cu124",
+    "bm25s": "0.3.10",
+    "chromadb": "1.5.9"
+  },
+  "python": "3.13.7",
+  "model": {
+    "name": "llama3.2:3b",
+    "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72"
+  },
+  "tokenizer_revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+  "reranker_revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+  "replay_code": "0a3058faca01b7942d127983240b6c4cd82032c0362c1e44e0e5df305671facf",
+  "controls": "552c53200b2b4c4c3eff30e1ee18273054aa4cd76e7a17d6f62c3ebfaa46342d",
+  "plan": "a32bb922d3889fc3954bcdf8c28ea8839ffe22d17e92a62379941172bfd74fd4",
+  "depths": [
+    20,
+    40
+  ],
+  "k": 5,
+  "split": "development only",
+  "run": "77ff239c2a61464fbbacdc0117b145ef"
+}
