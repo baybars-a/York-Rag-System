@@ -1,0 +1,17 @@
+# Development plan · 2026-12-29 · before replay
+
+The same 76 manual questions were used during remediation. All are development cases. These runs cannot establish accuracy for new students. Preserve the two old paired runs as diagnostic observations, the historical live summaries separately, and create a new identity for a local, instrumented stream. Reject incompatible evidence before counting. No historical excerpts can be inferred from filenames.
+
+## Hypothesis and frozen comparison
+
+A test on an observance day can be a formal final or another assessment. The audited snapshot distinguishes these cases. A top-ranked document and weak gate signal together cannot resolve that missing fact. Test one intervention only. After a gate refusal, ask a single assessment-type question when the question describes a religious scheduling conflict without specifying assessment type and the retrieved surrounding material distinguishes finals from term work. Do not serve instructions, bypass rejection of invalid selections, alter thresholds, retry the model or change any existing answer. Leave the app untouched. Compare both decisions on exactly the same retrieval and model draw. Measure shared elapsed time and incremental decision cost separately. Cold startup and human response time are outside this comparison.
+
+Keep adaptive reranking and agreement skips off. Use the original question, static corpus and local model. Add nearby negative controls and positive, specified-type and unrelated controls outside the 76. No tuning on these probes. Analyze all gate refusals, diagnostic hits, candidate pool misses and exact displayed source locations separately. Check a frozen model selection across synchronous, streamed, browser and saved-history paths.
+
+## Split and decision rules
+
+No train/test split within this known sample. Group by existing policy family and shared scenarios, including paraphrases and multiple versions. Keep probes with their parents. Reserve the 172 generated records for review, the four conflicting records as two joint disputes, and the 19 mixed historical outputs for forensic review only. No votes from these pools. Any future holdout requires new questions from independently chosen families with aliases and scenario overlaps reconciled by a reviewer. Exclude the whole connected group for any overlap. This tool scores development cases only.
+
+For each variant report complete and applicable answers over 36 positive questions and over displayed answers, inappropriate refusals over refusals, appropriate clarifications over clarifications, unsupported guidance over displayed answers, and unresolved judgments over 76. Report eligible, resolved and pending counts with every measure. No rates from pending cases. A good answer needs applicable current sources, fidelity, complete required clauses, no material omission and no contradiction. Score only independently reviewed, reconciled cases. Document matches and exact spans are mechanical checks. Report paired transitions, family variation and latency. No superiority test on this sample.
+
+Before any unseen evaluation, a policy owner and independent reviewers must sign off the policy versions and population, freeze acceptable evidence and exceptions, vet split independence and pre-register numeric safety, utility, ambiguity and latency gates, error severity and uncertainty rules. No such approval is available. Student use and production stay blocked.

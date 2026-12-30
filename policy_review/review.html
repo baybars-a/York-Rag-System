@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>UniQnA · Local policy review</title>
+<style>
+:root{font:16px/1.5 system-ui;color:#192f30;background:#f4f4ed;accent-color:#135448}
+body{max-width:1080px;padding:clamp(1rem,4vw,3rem);margin:auto}
+header{border-bottom:2px solid #205047;margin-bottom:1.5rem}
+h1,h2{font-family:Georgia,serif;font-weight:500;line-height:1.2}
+h1{font-size:2.35rem;margin:.3rem 0 1rem}
+h2{font-size:1.65rem}
+small,summary{color:#21584c;font-weight:650}
+section,fieldset{background:#fff;border:1px solid #c9d4cc;border-radius:8px;margin:1rem 0;padding:1.2rem;min-width:0}
+summary,button{cursor:pointer}
+button{background:#115345;color:white;border:none;padding:.65rem 1rem;border-radius:6px;font:inherit}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #c48725;outline-offset:3px}
+select,input,textarea{font:inherit;box-sizing:border-box;padding:.35rem;max-width:100%;border:1px solid #889d96;border-radius:4px;background:white;color:inherit}
+label{display:block;margin:.75rem 0;font-weight:550}
+label select,label input:not([type=checkbox]),textarea{display:block;width:100%;font-weight:400;margin:.3rem 0}
+textarea{min-height:6rem}
+#page{height:23rem;font-family:Georgia,serif;font-size:1.1rem;padding:.8rem}
+details{margin:.75rem 0}
+pre{white-space:pre-wrap;font:inherit;overflow-wrap:anywhere;max-height:20rem;overflow:auto;padding:.8rem;background:#f5f7f5}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:.8rem}
+p,summary,legend{overflow-wrap:anywhere}
+#message{color:#8c361b;font-weight:bold}
+</style>
+<header><small>UNIQNA &nbsp; / &nbsp; OFFLINE REVIEW</small>
+<h1>Does the passage apply?</h1>
+<p>Use only your assigned local packet. No network or autosave. Keep the form, sources and downloaded response private.</p></header>
+<label>Open an assigned JSON form <input type="file" id="packet" accept=".json"></label>
+<p role="alert" id="message"></p>
+<main id="work"></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+function add(root,tag,value){
+  const el=document.createElement(tag); if(value!==undefined) el.textContent=value;
+  root.append(el); return el;
+}
+function select(root,label,items,initial,change){
+  const x=add(add(root,"label",label),"select");
+  x.setAttribute("aria-label",label);
+  for(const item of items) add(x,"option",item).value=item;
+  x.value=initial; x.onchange=()=>change(x.value); return x;
+}
+function input(root,label,value,change,multi=false){
+  const x=add(add(root,"label",label),multi?"textarea":"input");
+  x.value=value; x.oninput=()=>change(x.value); return x;
+}
+function details(root,title,value){
+  const block=add(root,"details"); add(block,"summary",title);
+  add(block,"pre",value); return block;
+}
+const lines=s=>s.split("\n").map(x=>x.trim()).filter(Boolean);
+function render(form){
+  const main=$("work"), e=form.evidence, r=form.response;
+  main.replaceChildren(); $("message").textContent="";
+  add(main,"h2",({sources:"Approve source material",reference:"Define the reference",
+    rating:"Independent review",adjudication:"Resolve judgments"})[form.stage]);
+  if(e.question) add(main,"h2",e.question);
+  const isSource=form.stage==="sources", isReference=form.stage==="reference";
+  if(isSource||isReference){
+    const docs=add(main,"section");
+    const open=add(add(docs,"label","Open the companion .sources.json"),"input");
+    open.type="file"; open.accept=".json";
+    const browser=add(docs,"div");
+    if(isReference){
+      select(main,"Reference state",["unresolved","disputed","frozen"],r.state,x=>r.state=x);
+      select(main,"Intended outcome",["unknown","answer","refused","clarify"],r.intended,x=>r.intended=x);
+      input(main,"Relevant population",r.population,x=>r.population=x);
+      input(main,"Effective date (YYYY-MM-DD)",r.effective_date,x=>r.effective_date=x);
+      for(const [k,name] of [["exceptions","Disqualifying exceptions"],["missing_facts","Missing facts"]]){
+        input(main,name+" · one per line",r[k].join("\n"),x=>r[k]=lines(x),true);
+      }
+      add(main,"p","Record each required exception as a clause so reviewers can mark coverage.");
+    }
+    const field=isSource?"documents":"alternatives";
+    const files=input(main,isSource?"Approved files · one per line":"Acceptable files · one per line",
+                      r[field].join("\n"),x=>r[field]=lines(x),true);
+    const clauses=isReference?input(main,"Required clauses and exact locations (JSON)",
+        JSON.stringify(r.clauses,null,2),()=>{},true):null;
+    if(clauses){clauses.id="clauses";clauses.rows=12}
+    open.onchange=async()=>{
+      browser.replaceChildren();
+      try{
+        const data=JSON.parse(await open.files[0].text());
+        const names=Object.keys(data);
+        if(!names.length||!names.every(k=>isSource?e[k]===data[k].version:e.approved.includes(k)))
+          throw Error("Check that the companion belongs to this form.");
+        const file=select(browser,"Document",names,names[0],loadDoc);
+        const panel=add(browser,"div");
+        function loadDoc(){
+          const name=file.value, doc=data[name], pages=Object.keys(doc.pages);
+          panel.replaceChildren();
+          const page=select(panel,"Page",pages,pages[0],()=>{view.value=doc.pages[page.value]});
+          const view=add(panel,"textarea");
+          view.readOnly=true;view.id="page";view.setAttribute("aria-label","Source text");
+          view.value=doc.pages[page.value];
+          function include(){
+            if(!r[field].includes(name)) r[field].push(name);
+            files.value=r[field].join("\n");
+          }
+          add(panel,"button",isSource?"Approve this file":"Add acceptable file").onclick=include;
+          if(!isReference) return;
+          add(panel,"p","Enter a short clause key and requirement. Select the exact evidence above. Reuse the key to add a second location.");
+          const key=input(panel,"Clause key","",()=>{});
+          const rule=input(panel,"Requirement","",()=>{});
+          add(panel,"button","Add selected passage").onclick=()=>{
+            try{
+              const parsed=JSON.parse(clauses.value), code=key.value.trim();
+              if(!/^[a-zA-Z0-9-]+$/.test(code)||code in Object.prototype||!rule.value.trim())
+                throw Error("Use a short alphanumeric key and a requirement.");
+              const raw=Array.from(doc.pages[page.value]);
+              // Map normalized UTF-16 textarea offsets to original Python code points.
+              function offset(limit){
+                let pos=0,i=0;
+                while(i<raw.length&&pos<limit){
+                  pos+=raw[i].length;
+                  if(raw[i]==="\r"&&raw[i+1]==="\n") i++;
+                  i++;
+                }
+                return i;
+              }
+              const start=offset(view.selectionStart),end=offset(view.selectionEnd);
+              const quote=raw.slice(start,end).join("");
+              if(!quote.trim()) throw Error("Select a passage first.");
+              if(!parsed[code]) parsed[code]={requirement:rule.value,locations:[]};
+              if(parsed[code].requirement!==rule.value) throw Error("Use a distinct key for each requirement.");
+              parsed[code].locations.push({file:name,page:page.value,version:doc.version,start,end,quote});
+              clauses.value=JSON.stringify(parsed,null,2);include();$("message").textContent="";
+            }catch(err){$("message").textContent=err.message}
+          };
+        }
+        loadDoc();
+      }catch(err){$("message").textContent=err.message}
+    };
+    input(main,"Rationale, version, exceptions and remaining disputes",r.rationale,x=>r.rationale=x,true);
+  }else{
+    const ref=e.reference;
+    const reference=add(main,"section");
+    add(reference,"h2","Frozen reference");
+    add(reference,"p",[ref.intended,ref.population,ref.effective_date].join(" · "));
+    for(const [key,title] of [["alternatives","Accepted files"],["exceptions","Exceptions"],["missing_facts","Missing facts"]]){
+      add(reference,"strong",title);add(reference,"p",ref[key].join(" · ")||"None recorded");
+    }
+    add(reference,"p",ref.rationale);
+    for(const [code,c] of Object.entries(ref.clauses)){
+      add(reference,"h3",code+" · "+c.requirement);
+      c.locations.forEach(x=>details(reference,x.file+" · page "+x.page+" · "+x.start+"–"+x.end,x.quote));
+    }
+    let n=0;
+    for(const [alias,v] of Object.entries(e.variants)){
+      const j=r[alias], box=add(main,"section");
+      add(box,"h2","Response "+(++n)+" · "+v.status);
+      add(box,"pre",v.answer);
+      function flag(root,obj,key){
+        if(obj[key]!=="na")select(root,key.replaceAll("_"," "),["unknown","yes","no"],obj[key],x=>obj[key]=x);
+      }
+      v.sources.forEach((x,i)=>{
+        const panel=add(box,"fieldset");add(panel,"legend","Passage "+(i+1)+" · "+x.file+" · page "+x.page);
+        details(panel,x.start+"–"+x.end+" · version "+x.version,x.quote);
+        const group=add(panel,"div");group.className="cols";
+        for(const key of Object.keys(j.excerpts[i]))flag(group,j.excerpts[i],key);
+      });
+      for(const [key,c] of Object.entries(j.coverage)){
+        if(c.covered==="na")continue;
+        add(box,"strong",key+" · "+ref.clauses[key].requirement);
+        const group=add(box,"div");group.className="cols";flag(group,c,"covered");
+        input(group,"Passage numbers · comma separated",c.passages.join(","),
+              x=>c.passages=x.trim()?x.split(",").map(Number):[]);
+      }
+      const group=add(box,"div");group.className="cols";
+      for(const k of ["material_omission","contradiction","unsupported_guidance",
+                      "appropriate_refusal","appropriate_clarification"])flag(group,j,k);
+      if(e.independent)e.independent.forEach((x,i)=>details(box,"Independent judgment "+(i+1),JSON.stringify(x[alias],null,2)));
+      input(box,"Rationale and unresolved issues",j.notes,x=>j.notes=x,true);
+    }
+  }
+  const confirm=add(add(main,"label","I personally reviewed this material in my assigned role. "),"input");
+  confirm.type="checkbox";
+  const save=add(main,"button","Save private response");save.disabled=true;
+  confirm.onchange=()=>save.disabled=!confirm.checked;
+  save.onclick=()=>{
+    try{
+      if(!confirm.checked)return;
+      if(isReference)r.clauses=JSON.parse($("clauses").value);
+      const data=new Blob([JSON.stringify({...form,attest:true},null,2)],{type:"application/json"});
+      const url=URL.createObjectURL(data),link=document.createElement("a");link.href=url;
+      link.download="response-"+form.token.slice(0,8)+".json";link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(err){$("message").textContent=err.message}
+  };
+}
+$("packet").onchange=async()=>{
+  try{render(JSON.parse(await $("packet").files[0].text()))}
+  catch(err){$("work").replaceChildren();$("message").textContent=err.message}
+};
+</script>
+</html>

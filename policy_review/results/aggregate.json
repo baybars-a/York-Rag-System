@@ -1,0 +1,121 @@
+{
+  "manual_n": 76,
+  "probe_n": 45,
+  "development_only": true,
+  "synthetic": false,
+  "manual_transitions": {
+    "refused -> refused": 58,
+    "refused -> clarify": 1,
+    "answer -> answer": 17
+  },
+  "probes_transitions": {
+    "refused -> clarify": 1,
+    "answer -> answer": 4,
+    "clarify -> clarify": 2,
+    "refused -> refused": 38
+  },
+  "baseline": {
+    "complete_among_positives": {
+      "eligible": 36,
+      "yes": 0,
+      "no": 19,
+      "pending": 17
+    },
+    "complete_among_displayed": {
+      "eligible": 17,
+      "yes": 0,
+      "no": 0,
+      "pending": 17
+    },
+    "inappropriate_refusals": {
+      "eligible": 59,
+      "yes": 0,
+      "no": 0,
+      "pending": 59
+    },
+    "appropriate_clarifications": {
+      "eligible": 0,
+      "yes": 0,
+      "no": 0,
+      "pending": 0
+    },
+    "unsupported_guidance": {
+      "eligible": 17,
+      "yes": 0,
+      "no": 0,
+      "pending": 17
+    },
+    "unresolved_cases": 76,
+    "matched_files": 15,
+    "displayed_spans": 40,
+    "latency_ms": {
+      "median": 87.649,
+      "p95_nearest_rank": 934.956,
+      "maximum": 73856.222
+    }
+  },
+  "candidate": {
+    "complete_among_positives": {
+      "eligible": 36,
+      "yes": 0,
+      "no": 19,
+      "pending": 17
+    },
+    "complete_among_displayed": {
+      "eligible": 17,
+      "yes": 0,
+      "no": 0,
+      "pending": 17
+    },
+    "inappropriate_refusals": {
+      "eligible": 58,
+      "yes": 0,
+      "no": 0,
+      "pending": 58
+    },
+    "appropriate_clarifications": {
+      "eligible": 1,
+      "yes": 0,
+      "no": 0,
+      "pending": 1
+    },
+    "unsupported_guidance": {
+      "eligible": 17,
+      "yes": 0,
+      "no": 0,
+      "pending": 17
+    },
+    "unresolved_cases": 76,
+    "matched_files": 15,
+    "displayed_spans": 40,
+    "latency_ms": {
+      "median": 87.655,
+      "p95_nearest_rank": 934.958,
+      "maximum": 73856.225
+    }
+  },
+  "additional_median_ms": 0.00535,
+  "manual_links": 36,
+  "historical_groups": {
+    "gate_hit": 13,
+    "gate_miss": 5,
+    "labelled_extract": 15,
+    "unlabelled_extract": 2,
+    "invalid_selection": 1,
+    "negative_closed": 28,
+    "negative_open": 12
+  },
+  "nearby_negatives": {
+    "clarify": 1,
+    "refused": 37,
+    "answer": 2
+  },
+  "original_negative_reasons": {
+    "gate": 28,
+    "outside_snapshot": 7,
+    "model": 3,
+    "personal_lookup": 2
+  },
+  "manual_families": 61,
+  "changed_manual_families": 1
+}
