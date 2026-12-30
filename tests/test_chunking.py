@@ -1,4 +1,5 @@
 """Tests for chunking correctness."""
+
 from __future__ import annotations
 
 import pytest
@@ -127,8 +128,12 @@ def test_chunk_ids_do_not_depend_on_where_the_checkout_lives():
     from src.chunking.chunker import _stable_chunk_id
 
     relative = _stable_chunk_id("data/documents/policy.txt", 3, "some text")
-    absolute = _stable_chunk_id("/home/runner/work/uniqna/data/documents/policy.txt", 3, "some text")
-    other_machine = _stable_chunk_id(r"C:\Users\x\Desktop\uniqna\data\documents\policy.txt", 3, "some text")
+    absolute = _stable_chunk_id(
+        "/home/runner/work/uniqna/data/documents/policy.txt", 3, "some text"
+    )
+    other_machine = _stable_chunk_id(
+        r"C:\Users\x\Desktop\uniqna\data\documents\policy.txt", 3, "some text"
+    )
     assert relative == absolute == other_machine
 
 
@@ -151,10 +156,14 @@ def test_duplicate_file_names_are_rejected_rather_than_silently_colliding():
     from src.retrieval.chunk import Chunk
 
     documents = [
-        Chunk(page_content="first", metadata={"file_path": "data/a/policy.txt",
-                                              "file_name": "policy.txt"}),
-        Chunk(page_content="second", metadata={"file_path": "data/b/policy.txt",
-                                               "file_name": "policy.txt"}),
+        Chunk(
+            page_content="first",
+            metadata={"file_path": "data/a/policy.txt", "file_name": "policy.txt"},
+        ),
+        Chunk(
+            page_content="second",
+            metadata={"file_path": "data/b/policy.txt", "file_name": "policy.txt"},
+        ),
     ]
     with pytest.raises(ValueError, match="share the file name"):
         chunk_documents(documents)

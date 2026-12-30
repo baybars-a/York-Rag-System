@@ -29,16 +29,25 @@ export function createConversation(userId: string, title: string) {
 
 /** Returns the conversation only if it belongs to the user; null otherwise. */
 export function getOwnedConversation(userId: string, conversationId: string) {
-  return prisma.conversation.findFirst({ where: { id: conversationId, userId } });
+  return prisma.conversation.findFirst({
+    where: { id: conversationId, userId },
+  });
 }
 
 export function addUserMessage(conversationId: string, content: string) {
-  return prisma.message.create({ data: { conversationId, role: "user", content } });
+  return prisma.message.create({
+    data: { conversationId, role: "user", content },
+  });
 }
 
 export function addAssistantMessage(
   conversationId: string,
-  a: { content: string; refused: boolean; confidence: number; sources: Source[] },
+  a: {
+    content: string;
+    refused: boolean;
+    confidence: number;
+    sources: Source[];
+  },
 ) {
   return prisma.$transaction([
     prisma.message.create({
@@ -80,16 +89,71 @@ export function listConversations(
 export async function getConversationWithMessages(
   userId: string,
   conversationId: string,
-  opts: { limit?: number } = {},
+  opts: { limit?: number; cursor?: string } = {},
 ) {
-  const take = Math.min(Math.max(opts.limit ?? MAX_MESSAGES_PAGE, 1), MAX_MESSAGES_PAGE);
-  return prisma.conversation.findFirst({
+  const take = Math.min(
+    Math.max(opts.limit ?? MAX_MESSAGES_PAGE, 1),
+    MAX_MESSAGES_PAGE,
+  );
+  const conv = await prisma.conversation.findFirst({
     where: { id: conversationId, userId },
-    include: { messages: { orderBy: { createdAt: "asc" }, take } },
+    include: {
+      messages: {
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: take + 1,
+        ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
+      },
+    },
+  });
+  if (!conv) return null;
+  const page = conv.messages.slice(0, take).reverse();
+  return {
+    ...conv,
+    messages: page,
+    nextCursor: conv.messages.length > take ? page[0].id : null,
+  };
+}
+
+export async function storeTurn(
+  userId: string,
+  id: string | null,
+  query: string,
+  result: import("./outcome").Final,
+) {
+  return prisma.$transaction(async (tx) => {
+    const conv = id
+      ? await tx.conversation.findFirstOrThrow({ where: { id, userId } })
+      : await tx.conversation.create({
+          data: { userId, title: sanitizeTitle(query) },
+        });
+    const turnId = crypto.randomUUID();
+    const now = new Date();
+    const common = { conversationId: conv.id, turnId, createdAt: now };
+    await tx.message.createMany({
+      data: [
+        { ...common, id: turnId + "0", role: "user", content: query },
+        {
+          ...common,
+          id: turnId + "1",
+          role: "assistant",
+          content: result.answer,
+          refused: result.refused,
+          sourcesJson: JSON.stringify(result.sources),
+          outcomeJson: JSON.stringify(result),
+        },
+      ],
+    });
+    await tx.conversation.update({
+      where: { id: conv.id },
+      data: { updatedAt: now },
+    });
+    return conv.id;
   });
 }
 
 /** deleteMany scoped by userId → a no-op (0 rows) if the caller isn't the owner. */
 export function deleteConversation(userId: string, conversationId: string) {
-  return prisma.conversation.deleteMany({ where: { id: conversationId, userId } });
+  return prisma.conversation.deleteMany({
+    where: { id: conversationId, userId },
+  });
 }

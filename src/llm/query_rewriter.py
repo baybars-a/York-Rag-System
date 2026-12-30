@@ -8,7 +8,7 @@ from src.utils.logger import get_logger
 logger = get_logger(__name__)
 
 # Use Ollama's OpenAI-compatible endpoint — no API key required
-_client = OpenAI(base_url=f"{settings.ollama_host}/v1", api_key="ollama")
+_client = OpenAI(base_url=f"{settings.ollama_host}/v1", api_key="ollama", timeout=15, max_retries=0)
 
 _REWRITE_PROMPT = """\
 You are a search query optimizer for a university policy document retrieval system.
@@ -37,8 +37,8 @@ def rewrite_query(query: str) -> str:
         if not rewritten:
             logger.warning("Query rewriting returned nothing, using original query")
             return query
-        logger.info("Query rewritten", extra={"original": query, "rewritten": rewritten})
+        logger.info("Query rewritten", extra={"characters": len(rewritten)})
         return rewritten
-    except Exception as exc:
-        logger.warning(f"Query rewriting failed ({exc}), using original query")
+    except Exception:
+        logger.warning("Query rewriting failed, using original query")
         return query

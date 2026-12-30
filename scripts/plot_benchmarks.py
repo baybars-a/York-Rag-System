@@ -2,7 +2,7 @@
 """
 Render benchmark charts (PNG) from the eval result JSONs for the README.
 
-Reproducible: reads data/eval/*.json (produced by calibrate_gate.py,
+Reproducible: reads runs/v2/*.json (produced by calibrate_gate.py,
 latency_benchmark.py, error_analysis.py) and writes docs/img/*.png. No numbers
 are hard-coded — regenerate after re-running the benchmarks.
 
@@ -12,6 +12,7 @@ recessive grid, direct value labels, colour used only to mark best/worst.
 Usage:
     python -m scripts.plot_benchmarks
 """
+
 import json
 import os
 import sys
@@ -21,8 +22,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-EVAL = "data/eval"
-OUT = "docs/img"
+EVAL = "runs/v2"
+OUT = "runs/v2/charts"
 
 # Okabe-Ito — CVD-safe
 BLUE = "#0072B2"
@@ -59,38 +60,47 @@ def plot_gate(cal: dict) -> None:
     if not base or not best:
         return
     degenerate = bool(best.get("degenerate"))
-    groups = ["In-scope answers\n(higher = better)", "Out-of-scope refusals\n(higher = better)"]
+    groups = [
+        "Positive gate openings\n(higher = better)",
+        "Negative gate closures\n(higher = better)",
+    ]
     base_vals = [base["in_scope_answer_rate"] * 100, base["out_of_scope_refusal_rate"] * 100]
     fit_vals = [best["in_scope_answer_rate"] * 100, best["out_of_scope_refusal_rate"] * 100]
 
     fig, ax = plt.subplots(figsize=(7, 3.8), dpi=150)
     x = range(len(groups))
     w = 0.36
-    fit_label = "fitted τ, degenerate" if degenerate else "fitted τ (6-fold CV)"
+    fit_label = "fitted τ, degenerate" if degenerate else "fitted τ (grouped CV)"
     b1 = ax.bar([i - w / 2 for i in x], base_vals, w, label="fixed 0.3 (shipped)", color=GRAY)
-    b2 = ax.bar([i + w / 2 for i in x], fit_vals, w, label=fit_label,
-                color=VERMILLION if degenerate else BLUE)
+    b2 = ax.bar(
+        [i + w / 2 for i in x],
+        fit_vals,
+        w,
+        label=fit_label,
+        color=VERMILLION if degenerate else BLUE,
+    )
     for bars in (b1, b2):
         for r in bars:
-            ax.text(r.get_x() + r.get_width() / 2, r.get_height() + 1.5,
-                    f"{r.get_height():.0f}%", ha="center", va="bottom",
-                    fontsize=9, color=INK, fontweight="bold")
+            ax.text(
+                r.get_x() + r.get_width() / 2,
+                r.get_height() + 1.5,
+                f"{r.get_height():.0f}%",
+                ha="center",
+                va="bottom",
+                fontsize=9,
+                color=INK,
+                fontweight="bold",
+            )
     ax.set_xticks(list(x))
     ax.set_xticklabels(groups)
     ax.set_ylim(0, 112)
     ax.set_ylabel("rate (%)", color=INK, fontsize=9)
     n_in = g.get("n_in_scope", "?")
     n_oos = g.get("n_out_of_scope", "?")
-    title = (
-        "Refusal gate: the fitted threshold degenerates to 'always answer'"
-        if degenerate
-        else "Refusal gate: fitting the cross-encoder threshold trades away refusals"
-    )
-    ax.set_title(f"{title}\n(n={n_in} in-scope, {n_oos} out-of-scope)",
-                 fontsize=11, color=INK)
+    title = "Gate decisions at fixed and fitted thresholds"
+    ax.set_title(f"{title}\n(n={n_in} in-scope, {n_oos} out-of-scope)", fontsize=11, color=INK)
     ax.yaxis.grid(True, color=GRID, linewidth=0.8)
-    ax.legend(frameon=False, fontsize=9, loc="upper center",
-              bbox_to_anchor=(0.5, -0.22), ncol=2)
+    ax.legend(frameon=False, fontsize=9, loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=2)
     _style(ax)
     fig.tight_layout()
     fig.savefig(os.path.join(OUT, "gate_calibration.png"), bbox_inches="tight")
@@ -126,18 +136,33 @@ def plot_retrieval_modes(abl: dict, k: int = 5) -> None:
     hi = [(c[1] if c else v) - v for v, c in zip(vals, cis, strict=True)]
 
     fig, ax = plt.subplots(figsize=(7, 3.6), dpi=150)
-    bars = ax.barh(labels, vals, color=colors, height=0.6,
-                   xerr=[lo, hi], error_kw={"ecolor": INK, "elinewidth": 1, "capsize": 4})
+    bars = ax.barh(
+        labels,
+        vals,
+        color=colors,
+        height=0.6,
+        xerr=[lo, hi],
+        error_kw={"ecolor": INK, "elinewidth": 1, "capsize": 4},
+    )
     for r, h in zip(bars, hi, strict=True):
-        ax.text(r.get_width() + h + 0.02, r.get_y() + r.get_height() / 2,
-                f"{r.get_width():.0%}", va="center", fontsize=10, color=INK, fontweight="bold")
+        ax.text(
+            r.get_width() + h + 0.02,
+            r.get_y() + r.get_height() / 2,
+            f"{r.get_width():.0%}",
+            va="center",
+            fontsize=10,
+            color=INK,
+            fontweight="bold",
+        )
     ax.set_xlim(0, min(1.0, max(vals) + max(hi)) * 1.25)
     ax.invert_yaxis()
     n = ranking[modes[0][1]].get("n_queries", "?")
-    ax.set_xlabel(f"Hit-rate@{k} (higher = better) — bars show 95% CI",
-                  color=INK, fontsize=9)
-    ax.set_title(f"Dense retrieval does the work; adding BM25 or reranking is "
-                 f"within noise (n={n})", fontsize=11, color=INK)
+    ax.set_xlabel(f"Hit-rate@{k} (higher = better) — bars show 95% CI", color=INK, fontsize=9)
+    ax.set_title(
+        f"Document hits by retrieval mode (n={n})",
+        fontsize=11,
+        color=INK,
+    )
     ax.xaxis.grid(True, color=GRID, linewidth=0.8)
     _style(ax)
     fig.tight_layout()
@@ -147,8 +172,12 @@ def plot_retrieval_modes(abl: dict, k: int = 5) -> None:
 
 
 def plot_latency(lat: dict) -> None:
-    order = [("bm25", "BM25 lexical"), ("vector", "Vector (embed+ANN)"),
-             ("rrf_fusion", "RRF fusion"), ("cross_encoder", "Cross-encoder rerank")]
+    order = [
+        ("bm25", "BM25 lexical"),
+        ("vector", "Vector (embed+ANN)"),
+        ("rrf_fusion", "RRF fusion"),
+        ("cross_encoder", "Cross-encoder rerank"),
+    ]
     order = [(k, n) for k, n in order if k in lat]
     if not order:
         return
@@ -160,15 +189,22 @@ def plot_latency(lat: dict) -> None:
     bars = ax.barh(names, vals, color=colors, height=0.6)
     ax.set_xscale("log")
     for r in bars:
-        ax.text(r.get_width() * 1.12, r.get_y() + r.get_height() / 2,
-                f"{r.get_width():.1f} ms", va="center", fontsize=10, color=INK, fontweight="bold")
+        ax.text(
+            r.get_width() * 1.12,
+            r.get_y() + r.get_height() / 2,
+            f"{r.get_width():.1f} ms",
+            va="center",
+            fontsize=10,
+            color=INK,
+            fontweight="bold",
+        )
     ax.set_xlim(right=max(vals) * 3)
     ax.invert_yaxis()
     ax.set_xlabel("avg latency per query, ms — log scale", color=INK, fontsize=9)
     total = lat.get("retrieval_total", {}).get("avg_ms")
     ce = lat.get("cross_encoder", {}).get("avg_ms")
     share = f" ({ce / total:.0%} of retrieval)" if total and ce else ""
-    ax.set_title(f"Cross-encoder dominates retrieval latency{share}", fontsize=11, color=INK)
+    ax.set_title(f"Stage time and cross-encoder share{share}", fontsize=11, color=INK)
     ax.xaxis.grid(True, color=GRID, linewidth=0.8)
     _style(ax)
     fig.tight_layout()
@@ -183,8 +219,9 @@ def plot_failure_modes(err: dict) -> None:
     if not b or not n:
         return
     rows = [
-        ("Success", b.get("success", 0), GREEN),
-        ("False refusal", b.get("false_refusal", 0), VERMILLION),
+        ("Document hit and gate open", b.get("success", 0), GREEN),
+        ("Document hit and gate closed", b.get("false_refusal", 0), VERMILLION),
+        ("Outside both", b.get("pool_miss", 0), ORANGE),
         ("Reranker demotion", b.get("rerank_demotion", 0), ORANGE),
         ("Retrieval miss", b.get("retrieval_miss", 0), GRAY),
     ]
@@ -195,13 +232,22 @@ def plot_failure_modes(err: dict) -> None:
     fig, ax = plt.subplots(figsize=(7, 3.0), dpi=150)
     bars = ax.barh(labels, pct, color=colors, height=0.62)
     for r, cnt in zip(bars, [x[1] for x in rows], strict=True):
-        ax.text(r.get_width() + 1, r.get_y() + r.get_height() / 2,
-                f"{r.get_width():.0f}%  ({cnt})", va="center", fontsize=9.5, color=INK)
+        ax.text(
+            r.get_width() + 1,
+            r.get_y() + r.get_height() / 2,
+            f"{r.get_width():.0f}%  ({cnt})",
+            va="center",
+            fontsize=9.5,
+            color=INK,
+        )
     ax.set_xlim(0, max(pct) * 1.25)
     ax.invert_yaxis()
     ax.set_xlabel("% of in-scope questions", color=INK, fontsize=9)
-    ax.set_title(f"Where in-scope questions end up (n={n}, k=5, fixed 0.3 gate)",
-                 fontsize=11, color=INK)
+    ax.set_title(
+        f"Where in-scope questions end up (n={n}, k={err['k']}, gate={err['threshold']})",
+        fontsize=11,
+        color=INK,
+    )
     ax.xaxis.grid(True, color=GRID, linewidth=0.8)
     _style(ax)
     fig.tight_layout()

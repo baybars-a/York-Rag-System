@@ -1,37 +1,9 @@
-#!/usr/bin/env python3
-"""
-Compile the hand-written eval set into the ablation-compatible label format.
+"""Compile source-document labels against the active verified index.
 
-Why this exists
----------------
-`scripts/build_eval_set.py` generates questions *from* chunks, so the label is a
-single positional chunk_id and the questions share vocabulary with their source
-(which flatters lexical retrieval — a caveat stated in the README). This script
-takes the opposite, higher-signal approach:
-
-  * Questions are written by a human in natural, paraphrased language
-    (`data/eval/handwritten_questions.jsonl`), so they do NOT share vocabulary
-    with the source policy.
-  * Ground truth is the *source document(s)*, not a positional chunk. A human can
-    reliably say "this policy answers the question"; they cannot reliably point at
-    "chunk_734". At build time we re-run the exact load->chunk pipeline the index
-    uses and expand each target document into the set of all chunk_ids it owns.
-
-The result is a document-level known-item retrieval label: recall@k asks
-"did a chunk from the correct policy surface in the top-k?". A question may list
-several acceptable source files (e.g. a policy and its companion procedure); any
-chunk from any of them counts as a hit.
-
-Output schema matches `scripts/ablation.py` exactly, so the benchmark runs on
-this set unchanged:
-
-    {"question": str, "relevant_chunk_ids": [str, ...],
-     "source_file": str, "in_scope": bool}
-
-Usage:
-    python -m scripts.build_handwritten_eval
-    python -m scripts.build_handwritten_eval --src data/eval/handwritten_questions.jsonl \
-        --out data/eval/qa_handwritten.json
+The hand-authored and generated question files contain source identities.
+Expand each acceptable source to every chunk it owns. A hit tests document
+retrieval only. Generated candidates still require independent review.
+Use --src and --out to create a separate run for each dataset.
 """
 
 import argparse
@@ -42,9 +14,6 @@ from collections import defaultdict
 
 from dotenv import load_dotenv
 
-from src.chunking.chunker import chunk_documents
-from src.config.settings import settings
-from src.ingestion.document_loader import load_documents
 from src.utils.logger import get_logger
 
 load_dotenv()
@@ -67,26 +36,17 @@ def _load_source(src_path: str) -> list[dict]:
     return items
 
 
-def _build_file_to_chunks() -> dict[str, list[str]]:
-    """Map source file_name -> ordered list of chunk_ids, via the live pipeline."""
-    documents = load_documents(settings.docs_path)
-    if not documents:
-        logger.error("No documents found — add files to data/documents first.")
-        sys.exit(1)
-    chunks = chunk_documents(documents, settings.chunk_size, settings.chunk_overlap)
-    file_to_chunks: dict[str, list[str]] = defaultdict(list)
-    for c in chunks:
-        file_to_chunks[c.metadata.get("file_name", "")].append(c.metadata["chunk_id"])
-    logger.info(
-        f"Indexed {len(chunks)} chunks across {len(file_to_chunks)} source files "
-        f"(size={settings.chunk_size}, overlap={settings.chunk_overlap})"
-    )
-    return file_to_chunks
-
-
 def main(src_path: str, out_path: str) -> None:
     source = _load_source(src_path)
-    file_to_chunks = _build_file_to_chunks()
+    from src.evaluation.identity import group_rows
+    from src.ingestion.snapshot import current, records
+
+    manifest = current()
+    file_to_chunks: dict[str, list[str]] = defaultdict(list)
+    for meta in records(manifest)["metadatas"]:
+        file_to_chunks[meta["source_id"]].append(meta["chunk_id"])
+    source = group_rows(source, out_path)
+
     known_files: set[str] = set(file_to_chunks)
 
     eval_set = []
@@ -113,6 +73,13 @@ def main(src_path: str, out_path: str) -> None:
         eval_set.append(
             {
                 "question": item["question"],
+                "snapshot": manifest["snapshot"],
+                "schema": "document-v2",
+                "source_files": files,
+                "family": item["family"],
+                "provenance": item["provenance"],
+                "review": item.get("review", "unadjudicated"),
+                **{k: item[k] for k in ("quote", "start", "end", "coordinate_space") if k in item},
                 "relevant_chunk_ids": relevant,
                 "source_file": ", ".join(files),
                 "in_scope": in_scope,
@@ -129,7 +96,7 @@ def main(src_path: str, out_path: str) -> None:
     if empty:
         logger.warning("Source files that produced zero chunks:\n  " + "\n  ".join(empty))
 
-    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(eval_set, f, indent=2, ensure_ascii=False)
 
@@ -149,6 +116,6 @@ def main(src_path: str, out_path: str) -> None:
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Compile hand-written eval labels")
     p.add_argument("--src", default="data/eval/handwritten_questions.jsonl")
-    p.add_argument("--out", default="data/eval/qa_handwritten.json")
+    p.add_argument("--out", default="runs/v2/manual.json")
     args = p.parse_args()
     main(args.src, args.out)

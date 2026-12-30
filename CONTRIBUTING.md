@@ -1,58 +1,36 @@
 # Contributing
 
-## Setup
+Use the [local quickstart](README.md). Develop on a separate branch with a private database and index. Avoid personal questions, tokens, generated reports or real database files in changes. Keep the original policy inputs and historical evidence intact. Check web/AGENTS.md and the installed Next guides before changing web behavior.
 
-```bash
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-cp .env.example .env
-python -m scripts.ingest
+## Local CI commands
 
-cd web && npm ci && cp .env.example .env && npx prisma migrate dev
+Use Python 3.12 for parity with CI. Model tests download pinned public weights on first use. For an offline run, populate the Hugging Face cache first and set HF_HUB_OFFLINE=1. Run in the repository root with an activated virtual environment.
+
+```sh
+python -m pip install -r requirements.txt
+python -m pip install ruff==0.15.5 mypy==2.3.0
+python -m ruff check src api scripts tests app
+python -m mypy src api
+python -m pytest tests -q --strict-markers --timeout=300 -m "not e2e"
+python -m pytest tests -q --strict-markers --timeout=900 -m e2e
 ```
 
-## Before opening a PR
+CI sets TESTING=1 for test processes only. Never set it for the running app. Local test configuration supplies it to pytest.
 
-```bash
-ruff check src api scripts tests app
-mypy src api
-TESTING=1 pytest tests -q
-
-cd web && npx tsc --noEmit && npx eslint . && npm test
+```sh
+cd web
+npm ci
+npx prisma generate
+npx tsc --noEmit
+npx eslint .
+npm test
+npm run build
+npx playwright install chromium
+node itest/smoke.mjs
 ```
 
-CI runs exactly these commands.
+Use `npm.cmd` and `npx.cmd` if PowerShell blocks script shims. On Linux CI installs Chromium with --with-deps. The smoke runs migrations twice, tests a real signed-in production build with a controlled upstream and simulates stream and SQLite failures. Full model and container checks are separate. Report local and remote status separately.
 
-## Commit messages
+## Evidence for changes
 
-[Conventional Commits](https://www.conventionalcommits.org/) — see
-`.commitlintrc.yml`.
-
-```
-fix(retrieval): gate RRF scores on the RRF scale
-feat(api): add cursor pagination to /conversations
-docs(readme): correct the reported test count
-```
-
-## Things worth knowing before you change retrieval
-
-- **Chunk size is denominated in the embedding model's tokenizer.** It must stay
-  below `settings.embedding_max_seq_length - 2`, or chunks are silently truncated
-  before embedding. `Settings` enforces this at construction.
-- **Scores are not interchangeable across stages.** Every stage emits a
-  `ScoredChunk` carrying its `ScoreType`; BM25, cosine, RRF and cross-encoder
-  scores live on different scales. Never compare a raw score against a threshold
-  without checking its type — `src/llm/generator.py::gate_threshold_for` is the
-  single place that maps a scale to a threshold.
-- **Chunk ids are content hashes.** Changing the chunker's output changes every
-  id, which invalidates the `relevant_chunk_ids` labels in `data/eval/`. Re-run
-  `scripts/build_handwritten_eval.py` and every benchmark after such a change.
-- **Any change to chunking, embedding, or ranking invalidates the published
-  numbers.** Re-run `scripts/ablation.py`, `scripts/error_analysis.py` and
-  `scripts/calibrate_gate.py`, and update the README table in the same PR.
-
-## Reporting numbers
-
-Every rate in a report or the README carries `n` and a 95% confidence interval
-(`src/evaluation/stats_utils.py`). The eval set is small; an interval is the
-difference between a measurement and a guess.
+Add a regression that fails before the fix, including at least one negative or counterexample. Record command, versions, scope and residual uncertainty. [Recompile labels](docs/EVALUATION.md) when corpus or indexing changes. Never overwrite historical measurements or tune against a held-out evaluation. Record the selected snapshot, model revisions, candidate depth, fold groups and timings. Keep disclosure of source limitations visible.

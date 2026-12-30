@@ -4,6 +4,7 @@ from collections.abc import Sequence
 
 from scipy.special import expit
 
+from src.config.settings import settings
 from src.retrieval.scored import ScoredChunk, ScoreType
 from src.utils.logger import get_logger
 
@@ -31,7 +32,11 @@ class CrossEncoderReranker:
 
         # max_length=512 comfortably fits query (~50 tokens) + chunk (≤200 tokens,
         # see settings.chunk_size) + special tokens, so nothing is truncated.
-        self.model = CrossEncoder(model_name, max_length=512)
+        self.model = CrossEncoder(
+            model_name,
+            max_length=512,
+            revision=settings.reranker_revision if model_name == _DEFAULT_MODEL else None,
+        )
 
     def rerank(
         self,

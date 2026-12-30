@@ -12,3 +12,7 @@ out
 __tests__
 itest
 *.tsbuildinfo
+
+lib/generated
+*.db-*
+.env.*

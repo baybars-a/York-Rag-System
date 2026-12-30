@@ -15,26 +15,32 @@ Run:
     python -m api.main            # binds 127.0.0.1 by default
     python -m uvicorn api.main:app --reload --port 8000
 """
+
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import secrets
 import sys
 import threading
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
-from starlette.concurrency import iterate_in_threadpool
 
 from src.config.settings import settings
 from src.llm.generator import (
-    REFUSAL_MESSAGE,
+    Outcome,
+    active_stream,
     build_sources,
+    finalize,
     gate_decision,
+    preflight,
+    reject,
     stream_tokens,
 )
 from src.utils.logger import get_logger
@@ -45,7 +51,8 @@ logger = get_logger(__name__)
 # models are single shared instances; without this, N concurrent requests each
 # get a slice of the same CPU and every one of them times out.
 _MAX_CONCURRENT_INFERENCE = int(os.environ.get("MAX_CONCURRENT_INFERENCE", "2"))
-_INFERENCE_TIMEOUT_SECONDS = 30.0
+_INFERENCE_TIMEOUT_SECONDS = 0.0
+_TURN_TIMEOUT_SECONDS = 210.0
 _model_semaphore = threading.Semaphore(_MAX_CONCURRENT_INFERENCE)
 
 
@@ -97,8 +104,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     from src.retrieval.pipeline import RetrievalPipeline
 
     logger.info("Loading retrieval pipeline…")
-    _pipeline = RetrievalPipeline()
-    logger.info("Pipeline ready")
+    from src.ingestion.snapshot import current
+
+    try:
+        current()
+        _pipeline = RetrievalPipeline()
+    except (OSError, ValueError, KeyError, RuntimeError):
+        _pipeline = None
+        logger.warning("No usable index. Publish a snapshot and restart.")
 
     # Warn, don't exit: /search works without an LLM, and a transient Ollama
     # outage should not stop the service from booting. But say it plainly at
@@ -112,9 +125,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-app = FastAPI(
-    title="UniQ RAG service (internal)", version="1.0.0", lifespan=lifespan
-)
+app = FastAPI(title="UniQ RAG service (internal)", version="1.0.0", lifespan=lifespan)
 
 # No CORS: this service is called server-to-server by the Next.js backend, never
 # by a browser. It sits behind the Next.js trust boundary and binds to localhost
@@ -123,19 +134,22 @@ app = FastAPI(
 
 def get_pipeline():
     """The pipeline, or a 503 while it is still loading."""
-    if _pipeline is None:
-        raise HTTPException(
-            status_code=503, detail="Service not ready — index still loading"
-        )
+    if not _index_ready():
+        raise HTTPException(status_code=503, detail="Service not ready — index still loading")
     return _pipeline
 
 
 def _index_ready() -> bool:
-    return (
-        _pipeline is not None
-        and _pipeline.bm25_index.is_ready
-        and _pipeline.vector_store.get_collection_count() > 0
-    )
+    if _pipeline is None:
+        return False
+    try:
+        if getattr(_pipeline, "_managed", False) is True:
+            _pipeline.pair()
+        return bool(
+            _pipeline.bm25_index.is_ready and _pipeline.vector_store.get_collection_count() > 0
+        )
+    except Exception:
+        return False
 
 
 def check_llm_available() -> tuple[bool, str]:
@@ -220,9 +234,7 @@ def search(req: SearchRequest) -> dict:
     from src.retrieval import confidence as conf
 
     pipeline = get_pipeline()
-    res = _retrieve_with_limit(
-        pipeline, req.query, use_rewriting=False, top_k_rerank=req.top_k
-    )
+    res = _retrieve_with_limit(pipeline, req.query, use_rewriting=False, top_k_rerank=req.top_k)
     return {
         "query": req.query,
         "sources": build_sources(res["final_chunks"]),
@@ -235,59 +247,98 @@ def _sse(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
-def _chat_events(query: str, rewrite: bool) -> Iterator[str]:
-    """Sync generator driving the SSE stream (run in a threadpool).
-
-    Closing this generator — which happens when the client disconnects — stops
-    the loop below, which closes the LLM stream and aborts generation.
-    """
-    pipeline = get_pipeline()
-    yield _sse("status", {"stage": "searching"})
-    res = _retrieve_with_limit(pipeline, query, use_rewriting=rewrite)
-    chunks = res["final_chunks"]
-
-    yield _sse("status", {"stage": "ranking"})
-    refused, conf_value = gate_decision(chunks)
-    sources: list[dict] = [] if refused else build_sources(chunks)
-    yield _sse(
-        "sources", {"refused": refused, "confidence": conf_value, "sources": sources}
-    )
-
-    if refused:
-        yield _sse("token", {"text": REFUSAL_MESSAGE})
-        yield _sse("done", {"refused": True})
-        return
-
-    yield _sse("status", {"stage": "generating"})
+def _run_turn(pipeline: Any, req: ChatRequest, state: dict[str, Any], stage: Any) -> Outcome:
+    token = active_stream.set(state)
     try:
-        for delta in stream_tokens(query, chunks):
-            yield _sse("token", {"text": delta})
-    except Exception:  # surface LLM/Ollama errors to the client stream
-        logger.exception("Generation failed")
-        yield _sse("error", {"message": "Generation failed. Is Ollama running?"})
-        return
-    yield _sse("done", {"refused": False})
+        if prompt := preflight(req.query):
+            return prompt
+        stage("ranking")
+        result = pipeline.retrieve(req.query, use_rewriting=req.rewrite)
+        chunks = result["final_chunks"]
+        refused, value = gate_decision(chunks)
+        if refused or state.get("cancelled"):
+            return reject("gate", value)
+        stage("generating")
+        parts = []
+        iterator = stream_tokens(req.query, chunks)
+        try:
+            for part in iterator:
+                if state.get("cancelled"):
+                    return reject("cancelled")
+                parts.append(part)
+        finally:
+            close = getattr(iterator, "close", None)
+            if close:
+                close()
+        return finalize(req.query, chunks, "".join(parts), value)
+    finally:
+        active_stream.reset(token)
+        _model_semaphore.release()
 
 
-async def _chat_stream(request: Request, query: str, rewrite: bool) -> AsyncIterator[str]:
-    """Forward SSE events, stopping as soon as the client goes away.
+async def _chat_stream(
+    request: Request, task: asyncio.Future, state: dict[str, Any], stages: asyncio.Queue[str]
+) -> AsyncIterator[str]:
+    try:
+        yield _sse("status", {"stage": "searching"})
+        async with asyncio.timeout(_TURN_TIMEOUT_SECONDS):
+            while not task.done():
+                if await request.is_disconnected():
+                    return
+                await asyncio.wait([task], timeout=0.15)
+                while not stages.empty():
+                    yield _sse("status", {"stage": stages.get_nowait()})
+            while not stages.empty():
+                yield _sse("status", {"stage": stages.get_nowait()})
+            result = task.result().payload()
 
-    Without this check a client that aborts mid-answer leaves the LLM generating
-    to completion, holding a slot in the inference semaphore for nothing.
-    """
-    async for event in iterate_in_threadpool(_chat_events(query, rewrite)):
-        if await request.is_disconnected():
-            logger.info("Client disconnected — stopping generation")
-            return
-        yield event
+        # Compatibility events are derived only from the final validated outcome.
+        yield _sse("sources", {k: result[k] for k in ("sources", "refused", "confidence")})
+        yield _sse("token", {"text": result["answer"]})
+        yield _sse("done", result)
+    except Exception as exc:
+        reason = "timeout" if isinstance(exc, TimeoutError) else "unavailable"
+        logger.warning("Turn failed", extra={"reason": reason, "kind": type(exc).__name__})
+        yield _sse(
+            "error",
+            {
+                "status": "error",
+                "reason": reason,
+                "message": "The assistant is unavailable right now.",
+                "sources": [],
+            },
+        )
+    finally:
+        state["cancelled"] = True
+        if close := state.get("close"):
+            asyncio.get_running_loop().run_in_executor(None, close)
 
 
 @app.post("/chat", dependencies=[Depends(require_api_key)])
 async def chat(req: ChatRequest, request: Request) -> StreamingResponse:
+    pipeline = await asyncio.to_thread(get_pipeline)
+    if not _model_semaphore.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="Server at capacity")
+    loop = asyncio.get_running_loop()
+    stages: asyncio.Queue[str] = asyncio.Queue()
+    state: dict[str, Any] = {}
+    try:
+        task = loop.run_in_executor(
+            None,
+            _run_turn,
+            pipeline,
+            req,
+            state,
+            lambda name: loop.call_soon_threadsafe(stages.put_nowait, name),
+        )
+    except Exception:
+        _model_semaphore.release()
+        raise
+    task.add_done_callback(lambda fut: None if fut.cancelled() else fut.exception())
     return StreamingResponse(
-        _chat_stream(request, req.query, req.rewrite),
+        _chat_stream(request, task, state, stages),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache"},
+        headers={"Cache-Control": "no-store"},
     )
 
 

@@ -3,6 +3,7 @@
 Every test patches `_client`: an unpatched test would try to reach a live Ollama
 server and hang until the socket timed out rather than failing fast.
 """
+
 from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
@@ -47,16 +48,14 @@ def test_refusal_on_low_confidence(mock_client):
 @patch("src.llm.generator._client")
 def test_answer_on_high_confidence(mock_client):
     mock_resp = MagicMock()
-    mock_resp.choices[0].message.content = (
-        "The GPA requirement is 2.0. [Source: policy.pdf, page 1, chunk_0]"
-    )
+    mock_resp.choices[
+        0
+    ].message.content = "The GPA requirement is 2.0. [Source: policy.pdf, page 1, chunk_0]"
     mock_client.chat.completions.create.return_value = mock_resp
 
     result = generate_answer(
         "What is the GPA requirement?",
-        chunks=[
-            _chunk("GPA requirement is 2.0 to remain in good standing.", 0.92, "chunk_0")
-        ],
+        chunks=[_chunk("GPA requirement is 2.0 to remain in good standing.", 0.92, "chunk_0")],
         confidence_threshold=0.3,
     )
 
@@ -68,9 +67,7 @@ def test_answer_on_high_confidence(mock_client):
 @patch("src.llm.generator._client")
 def test_confidence_boundary_refuses_below_threshold(mock_client):
     """Strictly below the threshold refuses; the LLM is never called."""
-    result = generate_answer(
-        "Q?", chunks=[_chunk("text", 0.2999)], confidence_threshold=0.3
-    )
+    result = generate_answer("Q?", chunks=[_chunk("text", 0.2999)], confidence_threshold=0.3)
     assert result["refused"] is True
     mock_client.chat.completions.create.assert_not_called()
 
@@ -114,7 +111,7 @@ def test_reconcile_refusal_precedence():
 
 # ── Source display filtering ─────────────────────────────────────────────────
 def test_zero_relevance_chunks_are_not_listed_as_sources():
-    """"Grounded · 6 sources" must not count chunks the reranker scored at 0.
+    """ "Grounded · 6 sources" must not count chunks the reranker scored at 0.
 
     Observed in the real UI: an answer cited six documents, four of which scored
     0.000. Every one of those is an invitation to go read a policy that
@@ -152,3 +149,11 @@ def test_source_filtering_is_display_only():
     prompt = build_answer_prompt("q?", chunks)
     assert "high relevance passage" in prompt
     assert "low passage" in prompt, "context must still contain every retrieved chunk"
+
+
+def test_displayed_source_matches_page_and_id():
+    from src.llm.generator import build_sources
+
+    source = build_sources([_chunk("Test", 0.8, "original")])[0]
+    assert source["page_number"] == 1
+    assert source["chunk_id"] == "original"

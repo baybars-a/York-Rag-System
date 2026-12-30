@@ -95,6 +95,8 @@ model Message {
   confidence     Float?
   // Serialized source records (JSON string); rendered as escaped text client-side.
   sourcesJson    String?
+  outcomeJson    String?
+  turnId         String?
   createdAt      DateTime    @default(now())
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)

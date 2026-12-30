@@ -41,6 +41,7 @@ Usage:
     python -m scripts.generate_eval_set_v2 --n-per-doc 3 --max-docs 80
     python -m scripts.generate_eval_set_v2 --resume        # continue a partial run
 """
+
 from __future__ import annotations
 
 import argparse
@@ -63,7 +64,7 @@ logger = get_logger("generate_eval_set")
 
 _client = OpenAI(base_url=f"{settings.ollama_host}/v1", api_key="ollama")
 
-DEFAULT_OUT = "data/eval/generated_questions.jsonl"
+DEFAULT_OUT = "runs/v2/generated_questions.jsonl"
 
 # A question sharing more than this fraction of its content words with the source
 # is a lexical giveaway rather than a realistic user query.
@@ -75,13 +76,15 @@ MIN_SPAN_CHARS = 40
 # dominant cost on CPU, so this is kept tight.
 EXCERPT_CHARS = 2600
 
-_STOPWORDS = frozenset("""
+_STOPWORDS = frozenset(
+    """
 a an the and or but if then than that this these those of in on at to for from by
 with without into over under is are was were be been being do does did doing have
 has had having i you he she it we they what which who whom when where why how can
 could should would may might must shall will do not no nor so such as about any
 all each both more most other some only own same too very s t just don now
-""".split())
+""".split()
+)
 
 _PROMPT = """\
 You are helping build an evaluation set for a university policy search system.
@@ -163,7 +166,7 @@ def _reject_reason(item: dict, source_text: str) -> str | None:
     if len(quote) < MIN_SPAN_CHARS:
         return "SPAN:too_short"
     # The decisive check: the model must have copied real text, not invented it.
-    if _normalise(quote) not in _normalise(source_text):
+    if quote not in source_text:
         return "SPAN:not_verbatim"
     if lexical_overlap(question, source_text) > MAX_LEXICAL_OVERLAP:
         return "OVERLAP:too_lexical"
@@ -180,7 +183,7 @@ def _generate_for_document(doc_text: str, n: int, model: str, timeout: float) ->
                 "content": _PROMPT.format(n=n, excerpt=excerpt, min_span=MIN_SPAN_CHARS),
             }
         ],
-        temperature=0.8,   # some diversity; questions are filtered afterwards
+        temperature=0.8,  # some diversity; questions are filtered afterwards
         max_tokens=110 * n,
         timeout=timeout,
     )
@@ -262,7 +265,12 @@ def main(
                     "in_scope": True,
                     "question": str(item["question"]).strip(),
                     "source_files": [fname],
-                    "note": "LLM-generated; supporting span verified verbatim.",
+                    "quote": item["quote"].strip(),
+                    "start": source_text.index(item["quote"].strip()),
+                    "end": source_text.index(item["quote"].strip()) + len(item["quote"].strip()),
+                    "coordinate_space": "extracted pages, each prefixed by a newline",
+                    "provenance": "generated",
+                    "review": "verbatim only, requires adjudication",
                     "overlap": round(lexical_overlap(str(item["question"]), source_text), 3),
                 }
             )

@@ -1,0 +1,19 @@
+id,family,positive,status,reason,seconds,buffered_seconds,spans,linked,acceptable_file_present,selected_files
+1,,,answer,extract,71.077,70.814,1,1,,080_grade_reappraisal_principles.txt
+2,,,clarify,reference,0.004,0,0,0,,
+3,,,answer,extract,0.718,0.643,1,1,,124_pets_on_campus.txt
+4,,,clarify,scope,0.003,0,0,0,,
+5,,,clarify,scope,0.002,0,0,0,,
+6,,,answer,extract,0.71,0.645,1,1,,080_grade_reappraisal_principles.txt
+7,,,answer,extract,0.772,0.715,1,1,,117_pass_fail_grades_policy.txt
+8,,,refused,gate,0.048,0,0,0,,
+9,,,clarify,currency,0.002,0,0,0,,
+10,,,clarify,conflict,0.002,0,0,0,,
+11,,,answer,extract,0.707,0.65,2,1,,06_completion_of_courses_during_disruption.pdf 080_grade_reappraisal_principles.txt
+12,,,answer,extract,0.798,0.732,1,1,,080_grade_reappraisal_principles.txt
+13,,,answer,extract,0.558,0.497,1,1,,003_academic_accommodation_for_students_religious_observances_policy_and_procedures.txt
+14,,,refused,model,0.569,0.502,0,0,,
+15,,,answer,extract,0.581,0.515,1,1,,003_academic_accommodation_for_students_religious_observances_policy_and_procedures.txt
+16,,,answer,extract,0.719,0.651,1,1,,080_grade_reappraisal_principles.txt
+17,,,answer,extract,0.722,0.662,1,1,,159_the_sale_service_and_use_of_alcoholic_beverages_on_campus_procedures.txt
+18,,,answer,extract,0.832,0.779,2,2,,044_conflict_of_interest_for_employees_policy_and_guidelines.txt 053_declaring_a_conflict_of_interest_in_the_procurement_of_goods_and_services.txt

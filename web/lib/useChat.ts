@@ -1,114 +1,159 @@
 "use client";
+import { useEffect, useCallback, useRef, useState } from "react";
+import {
+  loadConversationMessages,
+  streamChat,
+  type StoredMessage,
+} from "./api";
+import { outcome } from "./outcome";
+import type { Turn } from "./types";
 
-import { useCallback, useRef, useState } from "react";
-import { loadConversationMessages, streamChat, type StoredMessage } from "./api";
-import type { Source, Turn } from "./types";
-
-const emptyAnswer = () => ({ text: "", refused: false, confidence: 0, sources: [] });
-
-function messagesToTurns(messages: StoredMessage[]): Turn[] {
-  const turns: Turn[] = [];
-  for (const m of messages) {
-    if (m.role === "user") {
-      turns.push({
-        id: crypto.randomUUID(),
-        query: m.content,
-        answer: emptyAnswer(),
-        stage: null,
+function messagesToTurns(messages: StoredMessage[]) {
+  const turns = new Map<string, Turn>();
+  for (const msg of messages) {
+    const id = msg.turnId ?? msg.id;
+    if (msg.role === "user") {
+      turns.set(id, {
+        id,
+        query: msg.content,
+        answer: null,
         streaming: false,
+        stage: null,
+        error:
+          "This earlier turn has no validated result. Ask again to check the current snapshot.",
       });
     } else {
-      const last = turns[turns.length - 1];
-      if (!last) continue;
-      let sources: Source[] = [];
+      const item = turns.get(id);
+      if (!item || !msg.outcomeJson) continue;
       try {
-        sources = m.sourcesJson ? (JSON.parse(m.sourcesJson) as Source[]) : [];
-      } catch (error) {
-        console.error("Stored sources JSON is malformed:", error);
+        item.answer = outcome.parse(JSON.parse(msg.outcomeJson));
+        item.error = undefined;
+      } catch {
+        item.error = "Saved result could not be validated.";
       }
-      last.answer = {
-        text: m.content,
-        refused: m.refused,
-        confidence: m.confidence ?? 0,
-        sources,
-      };
     }
   }
-  return turns;
+  return [...turns.values()];
 }
 
-export function useChat() {
+export function useChat(owner?: string) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-
-  const patch = useCallback((id: string, fn: (t: Turn) => Turn) => {
-    setTurns((prev) => prev.map((t) => (t.id === id ? fn(t) : t)));
+  const [notice, setNotice] = useState("");
+  const active = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      active.current?.abort();
+      active.current = null;
+    },
+    [],
+  );
+  const stop = useCallback(() => {
+    active.current?.abort();
+    active.current = null;
+    setNotice("");
+    setBusy(false);
+    setTurns((rows) =>
+      rows.map((t) =>
+        t.streaming
+          ? {
+              ...t,
+              stage: null,
+              streaming: false,
+              answer: null,
+              error: "Stopped. No answer displayed.",
+            }
+          : t,
+      ),
+    );
   }, []);
-
+  const reset = useCallback(() => {
+    stop();
+    setConversationId(null);
+    setTurns([]);
+    setNotice("");
+  }, [stop]);
   const send = useCallback(
     (query: string, rewrite = false) => {
       const q = query.trim();
-      if (!q || busy) return;
+      if (!q || active.current) return;
       const id = crypto.randomUUID();
+      const ctrl = new AbortController();
+      active.current = ctrl;
+      const current = () => active.current === ctrl;
+      const update = (data: Partial<Turn>) => {
+        if (current())
+          setTurns((prev) =>
+            prev.map((t) => (t.id === id ? { ...t, ...data } : t)),
+          );
+      };
+      setNotice("");
+      setBusy(true);
       setTurns((prev) => [
         ...prev,
-        { id, query: q, answer: emptyAnswer(), stage: "searching", streaming: true },
+        { id, query: q, answer: null, stage: "searching", streaming: true },
       ]);
-      setBusy(true);
-      const ctrl = new AbortController();
-      abortRef.current = ctrl;
-
       streamChat(
         q,
         rewrite,
         conversationId,
-        {
-          onMeta: (cid) => cid && setConversationId(cid),
-          onStatus: (stage) => patch(id, (t) => ({ ...t, stage })),
-          onSources: (refused, confidence, sources) =>
-            patch(id, (t) => ({ ...t, answer: { ...t.answer, refused, confidence, sources } })),
-          onToken: (text) =>
-            patch(id, (t) => ({ ...t, answer: { ...t.answer, text: t.answer.text + text } })),
-          onError: (message) =>
-            patch(id, (t) => ({ ...t, error: message, stage: null, streaming: false })),
-          onDone: (refused) =>
-            patch(id, (t) => ({
-              ...t,
-              stage: null,
-              streaming: false,
-              answer: { ...t.answer, refused },
-            })),
+        (stage) => update({ stage }),
+        (cid) => {
+          if (current()) setConversationId(cid);
         },
         ctrl.signal,
-      ).finally(() => {
-        setBusy(false);
-        abortRef.current = null;
-      });
+        owner,
+      )
+        .then((answer) => update({ answer, stage: null, streaming: false }))
+        .catch((err) =>
+          update({
+            answer: null,
+            stage: null,
+            streaming: false,
+            error:
+              err.message === "persistence"
+                ? "Could not save the response. Check your session and retry."
+                : /^(Session expired|Please wait)/.test(err.message)
+                  ? err.message
+                  : "The assistant is unavailable or the connection was interrupted. Please try again.",
+          }),
+        )
+        .finally(() => {
+          if (current()) {
+            setBusy(false);
+            active.current = null;
+          }
+        });
     },
-    [busy, conversationId, patch],
+    [conversationId, owner],
   );
-
-  const load = useCallback(async (id: string) => {
-    abortRef.current?.abort();
-    const messages = await loadConversationMessages(id);
-    setTurns(messagesToTurns(messages));
-    setConversationId(id);
-    setBusy(false);
-  }, []);
-
-  const stop = useCallback(() => {
-    abortRef.current?.abort();
-    setBusy(false);
-  }, []);
-
-  const reset = useCallback(() => {
-    abortRef.current?.abort();
-    setTurns([]);
-    setConversationId(null);
-    setBusy(false);
-  }, []);
-
-  return { turns, busy, conversationId, send, stop, reset, load };
+  const load = useCallback(
+    async (id: string) => {
+      stop();
+      const ctrl = new AbortController();
+      active.current = ctrl;
+      setBusy(true);
+      setNotice("Loading conversation…");
+      try {
+        const messages = await loadConversationMessages(id, ctrl.signal);
+        if (active.current !== ctrl) return;
+        setTurns(messagesToTurns(messages));
+        setConversationId(id);
+        setNotice("");
+      } catch {
+        if (active.current === ctrl)
+          setNotice(
+            "Could not open this conversation. Check your session and retry.",
+          );
+      } finally {
+        if (active.current === ctrl) {
+          active.current = null;
+          setBusy(false);
+        }
+      }
+    },
+    [stop],
+  );
+  return { turns, busy, conversationId, notice, send, stop, reset, load };
 }

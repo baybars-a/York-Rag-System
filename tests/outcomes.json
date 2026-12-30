@@ -1,0 +1,42 @@
+[
+  [
+    "pure",
+    "{refusal}",
+    "refused"
+  ],
+  [
+    "quoted",
+    "  \"{refusal}\"   ",
+    "refused"
+  ],
+  [
+    "mixed",
+    "Go to the dean now. {refusal}",
+    "refused"
+  ],
+  [
+    "inverse",
+    "{refusal} You must still apply.",
+    "refused"
+  ],
+  [
+    "contradiction",
+    "{\"decision\":\"refuse\",\"passages\":[\"P1\"]}",
+    "refused"
+  ],
+  [
+    "bad-id",
+    "{\"decision\":\"answer\",\"passages\":[\"P99\"]}",
+    "refused"
+  ],
+  [
+    "positive",
+    "{\"decision\":\"answer\",\"passages\":[\"P1\"]}",
+    "answer"
+  ],
+  [
+    "clarify",
+    "{\"decision\":\"clarify\",\"passages\":[]}",
+    "clarify"
+  ]
+]

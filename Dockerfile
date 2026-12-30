@@ -1,5 +1,5 @@
 # ── Stage 1: Builder ────────────────────────────────────────────────────────
-FROM python:3.11-slim AS builder
+FROM python:3.12-slim-bookworm AS builder
 
 WORKDIR /app
 
@@ -8,21 +8,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir --user -r requirements.txt
+RUN pip install --no-cache-dir --user --index-url https://download.pytorch.org/whl/cpu torch==2.6.0 && pip install --no-cache-dir --user -r requirements.txt
 
 # Pre-download HuggingFace models into the image so containers start instantly.
 # all-MiniLM-L6-v2  (~90 MB)  — embedding model (and the chunker's tokenizer)
-# ms-marco-MiniLM-L-6-v2 (~117 MB) — cross-encoder reranker
+# ms-marco-MiniLM-L-6-v2 (~91 MB) — cross-encoder reranker
 RUN python -c "\
 from sentence_transformers import SentenceTransformer, CrossEncoder; \
 from transformers import AutoTokenizer; \
-SentenceTransformer('all-MiniLM-L6-v2'); \
-AutoTokenizer.from_pretrained('sentence-transformers/all-MiniLM-L6-v2'); \
-CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2'); \
+SentenceTransformer('all-MiniLM-L6-v2', revision='1110a243fdf4706b3f48f1d95db1a4f5529b4d41'); \
+AutoTokenizer.from_pretrained('sentence-transformers/all-MiniLM-L6-v2', revision='1110a243fdf4706b3f48f1d95db1a4f5529b4d41'); \
+CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2', revision='233902d25c440f23af6f7d6e94d2946bac0bee0a'); \
 print('Models cached.')"
 
 # ── Stage 2: Runtime ────────────────────────────────────────────────────────
-FROM python:3.11-slim AS runtime
+FROM python:3.12-slim-bookworm AS runtime
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
@@ -52,7 +52,7 @@ COPY --chown=raguser:raguser docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x docker-entrypoint.sh
 
 # Persistent data directories (overridden by volumes in compose)
-RUN mkdir -p data/documents data/chroma_db data/bm25_index \
+RUN mkdir -p data/documents data/index \
     && chown -R raguser:raguser /app
 
 USER raguser

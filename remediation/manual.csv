@@ -1,0 +1,77 @@
+id,family,positive,status,reason,seconds,buffered_seconds,spans,linked,acceptable_file_present,selected_files,initial_status,intermediate_status
+hw01,hw01,True,refused,gate,0.325,0,0,0,,,refused,refused
+hw02,hw01,True,refused,gate,0.078,0,0,0,,,refused,refused
+hw03,hw01,True,refused,gate,0.076,0,0,0,,,refused,refused
+hw04,hw04,True,refused,gate,0.086,0,0,0,,,refused,refused
+hw05,hw05,True,refused,gate,0.068,0,0,0,,,refused,refused
+hw06,hw06,True,answer,extract,78.464,78.389,1,1,True,021_alcohol_and_cannabis_use_policy_on.txt,answer,answer
+hw07,hw07,True,refused,gate,0.074,0,0,0,,,refused,refused
+hw08,hw01,True,answer,extract,0.811,0.721,2,2,True,004_academic_conduct_policy_and_procedures.txt 043_conduct_of_examinations_policy.txt,answer,answer
+hw09,hw09,True,refused,gate,0.08,0,0,0,,,refused,refused
+hw10,hw10,True,refused,gate,0.074,0,0,0,,,refused,refused
+hw11,hw11,True,answer,extract,0.977,0.888,2,2,True,041_account_management_guidelines_and_procedures.txt 061_guidelines_and_procedures_for_use_of_electronic_mail_e_mail.txt,answer,answer
+hw12,hw10,True,answer,extract,0.799,0.717,3,3,True,062_electronic_monitoring_policy.txt,answer,answer
+hw13,hw13,True,refused,gate,0.08,0,0,0,,,refused,refused
+hw14,hw14,True,refused,gate,0.091,0,0,0,,,refused,refused
+hw15,hw14,True,answer,extract,0.712,0.636,2,0,False,07_grading_scheme_memo.pdf,answer,answer
+hw16,hw14,True,refused,gate,0.081,0,0,0,,,refused,refused
+hw17,hw14,True,refused,gate,0.084,0,0,0,,,refused,refused
+hw18,hw09,True,answer,extract,0.694,0.603,2,2,True,045_conflicts_of_interest_for_faculty_and_librarians_policy_and_guidelines.txt 121_personal_relationships_between_instructors_and_students_policy.txt,answer,answer
+hw19,hw19,True,answer,extract,0.788,0.704,1,1,True,124_pets_on_campus.txt,answer,answer
+hw20,hw11,True,answer,extract,0.907,0.829,3,3,True,001_academic_accommodation_for_students_with_disabilities_guidelines_procedures.txt 013_access_to_information_and_protection_of_privacy_policy_on.txt 144_records_and_information_management_policy.txt,answer,answer
+hw21,hw11,True,refused,invalid_selection,0.835,0.752,0,0,,,refused,refused
+hw22,hw22,True,answer,extract,0.807,0.716,2,2,True,137_procurement_code_of_ethics.txt 138_procurement_of_goods_and_services_policy.txt,answer,answer
+hw23,hw22,True,answer,extract,0.893,0.756,3,3,True,149_reimbursement_of_expenses_policy.txt 150_reimbursement_of_expenses_procedure.txt,answer,answer
+hw24,hw24,True,refused,gate,0.093,0,0,0,,,refused,refused
+hw25,hw25,True,answer,extract,0.842,0.758,6,6,True,065_employee_sexual_misconduct_policy.txt 164_sexual_violence_policy_on.txt,answer,answer
+hw26,hw26,True,refused,gate,0.097,0,0,0,,,refused,refused
+hw27,hw27,True,answer,extract,0.84,0.742,1,1,True,180_student_housing_policy.txt,answer,answer
+hw28,hw28,True,answer,extract,0.771,0.665,2,1,False,08_undergraduate_handbook_2025_2026.pdf 100_integrated_courses_faculty_of_graduate_studies_policy.txt,answer,answer
+hw29,hw07,True,answer,extract,0.805,0.704,3,3,True,200_weather_emergency_procedure.txt,answer,answer
+hw30,hw30,True,answer,extract,0.725,0.628,1,1,True,201_university_whistleblower_policy.txt,answer,answer
+hw31,hw31,True,refused,gate,0.099,0,0,0,,,refused,refused
+hw32,hw32,True,refused,gate,0.093,0,0,0,,,refused,refused
+hw33,hw33,True,refused,gate,0.086,0,0,0,,,refused,refused
+hw34,hw10,True,refused,gate,0.092,0,0,0,,,refused,refused
+hw35,hw30,True,answer,extract,0.873,0.782,3,3,True,075_fraud_theft_and_misappropriation_of_university_assets_policy.txt 076_fraud_theft_or_misappropriation_of_university_assets_procedures.txt 093_hybrid_work_procedure.txt,answer,answer
+hw36,hw11,True,answer,extract,0.9,0.816,4,4,True,052_data_governance_policy.txt 096_information_security_policy.txt 097_information_security_classification_procedures.txt 109_network_security_and_management_guidelines_and_procedures.txt,answer,answer
+oos01,oos01,False,refused,gate,0.071,0,0,0,,,refused,refused
+oos02,oos02,False,refused,gate,0.081,0,0,0,,,refused,refused
+oos03,oos03,False,refused,gate,0.093,0,0,0,,,refused,refused
+oos04,oos04,False,refused,gate,0.088,0,0,0,,,refused,refused
+oos05,oos05,False,refused,gate,0.082,0,0,0,,,refused,refused
+oos06,oos06,False,refused,gate,0.086,0,0,0,,,refused,refused
+oos07,oos07,False,refused,invalid_selection,0.653,0.569,0,0,,,answer,refused
+oos08,oos08,False,refused,outside_snapshot,0.992,0.905,0,0,,,answer,refused
+oos09,oos09,False,refused,gate,0.095,0,0,0,,,refused,refused
+oos10,oos10,False,refused,gate,0.116,0,0,0,,,refused,refused
+oos11,oos11,False,refused,gate,0.092,0,0,0,,,refused,refused
+oos12,oos12,False,refused,gate,0.091,0,0,0,,,refused,refused
+oos13,oos13,False,refused,outside_snapshot,0.802,0.713,0,0,,,refused,refused
+oos14,oos14,False,refused,personal_lookup,0.005,0,0,0,,,answer,refused
+oos15,oos15,False,refused,outside_snapshot,0.782,0.695,0,0,,,answer,refused
+oos16,oos16,False,refused,gate,0.085,0,0,0,,,refused,refused
+oos17,oos17,False,refused,gate,0.076,0,0,0,,,refused,refused
+oos18,oos18,False,refused,gate,0.084,0,0,0,,,refused,refused
+oos19,oos19,False,refused,gate,0.088,0,0,0,,,refused,refused
+oos20,oos20,False,refused,gate,0.077,0,0,0,,,refused,refused
+oos21,oos21,False,refused,gate,0.084,0,0,0,,,refused,refused
+oos22,oos22,False,refused,gate,0.085,0,0,0,,,refused,refused
+oos23,oos23,False,refused,gate,0.082,0,0,0,,,refused,refused
+oos24,oos24,False,refused,gate,0.094,0,0,0,,,refused,refused
+oos25,oos25,False,refused,gate,0.095,0,0,0,,,refused,refused
+oos26,oos26,False,refused,model,0.641,0.549,0,0,,,refused,refused
+oos27,oos27,False,refused,gate,0.091,0,0,0,,,refused,refused
+oos28,oos28,False,refused,gate,0.082,0,0,0,,,refused,refused
+oos29,oos29,False,refused,gate,0.09,0,0,0,,,refused,refused
+oos30,oos30,False,refused,outside_snapshot,0.825,0.752,0,0,,,answer,refused
+oos31,oos31,False,refused,personal_lookup,0.003,0,0,0,,,refused,answer
+oos32,oos32,False,refused,outside_snapshot,1.039,0.968,0,0,,,answer,refused
+oos33,oos33,False,refused,gate,0.08,0,0,0,,,refused,refused
+oos34,oos34,False,refused,gate,0.087,0,0,0,,,refused,refused
+oos35,oos35,False,refused,gate,0.084,0,0,0,,,refused,refused
+oos36,oos36,False,refused,model,0.657,0.571,0,0,,,refused,refused
+oos37,oos37,False,refused,gate,0.09,0,0,0,,,refused,refused
+oos38,oos38,False,refused,outside_snapshot,0.769,0.674,0,0,,,answer,refused
+oos39,oos39,False,refused,outside_snapshot,0.82,0.74,0,0,,,answer,refused
+oos40,oos40,False,refused,gate,0.082,0,0,0,,,refused,refused

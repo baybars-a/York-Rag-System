@@ -1,3 +1,16 @@
+# Current engineering decisions
+
+These decisions supersede the earlier experiments below. Read the [current evaluation method](docs/EVALUATION.md) before interpreting older results.
+
+- Use one paired, immutable search generation. A stable source ID is the POSIX path relative to the document root. Content revision, page, occurrence, offset and window text contribute to the ID. Extracted PDF positions are per page. Text positions are Unicode character offsets into the original decoded source. Use LF checkout for the tracked corpus.
+- Run one publisher at a time. Build with python -m scripts.ingest and retain old generations. Supply --allow-delete followed by each exact missing relative source only after confirming removal. Rename requires confirmation of the old path. To recover an approved generation, use python -m scripts.ingest --rollback GENERATION with its 32-character directory name. No automated generation cleanup is performed. Protect retained data and stop old readers before reclamation.
+- The serving default retains the cross-encoder and its own gate. The cached model weights measured about 90.87 decimal MB. Model size excludes dependencies and caches. A ranking-only cost rule cannot justify removing the score used by the serving gate. Fusion-only fallback uses experimental dense similarity and stays off.
+- Policy text comes directly from a local snapshot. The model selects anchors, never the location or URL. A URL needs a successful matching scrape record and an exact document header. Location checks do not verify relevance, current applicability or legal authority.
+- The production-style web path uses SQLite, an explicit browser origin and revocable sessions. Full turn history does not enter the model. Only owner-confirmed deletion removes saved history. No automated retention job runs.
+
+<details>
+<summary>Historical decisions and measurements before the paired index</summary>
+
 # Design Decisions
 
 Architecture Decision Records for the retrieval system. Each entry states the
@@ -312,3 +325,5 @@ with posting lists is the standard answer.
 
 **Consequence.** The index is a directory, not a `.pkl` file (which was in fact
 JSON — the extension was wrong too).
+
+</details>

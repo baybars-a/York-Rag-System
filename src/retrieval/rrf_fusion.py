@@ -51,6 +51,10 @@ def rrf_fusion(
                 for key, value in chunk.metadata.items():
                     metas[cid].setdefault(key, value)
 
+    # Separate evidence from reciprocal votes, including agreement and fallback.
+    cosines = {c.chunk_id: c.score for c in vector_results}
+    for key, chunk in chunks.items():
+        metas[key]["dense_evidence"] = cosines.get(chunk.chunk_id, -1.0)
     ordered = sorted(scores, key=lambda cid: scores[cid], reverse=True)
     return [
         ScoredChunk(

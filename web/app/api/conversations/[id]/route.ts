@@ -25,7 +25,10 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const limitParam = Number.parseInt(req.nextUrl.searchParams.get("limit") ?? "", 10);
   const limit = Number.isFinite(limitParam) ? limitParam : MAX_MESSAGES_PAGE;
 
-  const conv = await getConversationWithMessages(userId, id, { limit });
+  const conv = await getConversationWithMessages(userId, id, {
+    limit,
+    cursor: req.nextUrl.searchParams.get("cursor") ?? undefined,
+  });
   if (!conv) return new Response("Not found", { status: 404 });
   return Response.json(conv);
 }

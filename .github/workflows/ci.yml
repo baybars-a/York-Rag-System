@@ -39,7 +39,7 @@ jobs:
 
       - name: End-to-end tests
         # Deliberately run in CI: they build a real index and load real models,
-        # but need no network or Ollama. They are the only tests that cross the
+        # and need access to public model weights on first use. They are the only tests that cross the
         # module seams where the score-type bug lived, so skipping them here
         # would defeat the point of having them.
         env:
@@ -56,7 +56,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: web/package-lock.json
 
@@ -81,3 +81,8 @@ jobs:
           AUTH_SECRET: build-only-placeholder-value
           DATABASE_URL: file:./build.db
         run: npx next build
+
+      - name: Built web and SQLite smoke with a controlled loopback upstream
+        run: |
+          npx playwright install --with-deps chromium
+          node itest/smoke.mjs

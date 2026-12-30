@@ -1,110 +1,84 @@
-# The full shipped system: Ollama → FastAPI RAG service → Next.js web app.
-# Only the web app publishes a host port; everything behind it is reachable only
-# on the internal compose network.
-services:
+x-engine: &engine
+  image: ${COMPOSE_PROJECT_NAME}-engine
+  environment: &engine-env
+    INDEX_ROOT: /app/data/index
+    OLLAMA_HOST: http://ollama:11434
+    LLM_MODEL: ${LLM_MODEL:-llama3.2:3b}
+  volumes:
+    - index:/app/data/index
+    - ./data/documents:/app/data/documents:ro
+    - ./data/scrape_log.json:/app/data/scrape_log.json:ro
 
-  # ── Ollama — local LLM server ────────────────────────────────────────────
+services:
   ollama:
     image: ollama/ollama:latest
-    container_name: uniqna_ollama
-    # NOT published to the host. Ollama has no authentication whatsoever, so a
-    # host port binding exposes arbitrary model execution to anything that can
-    # reach this machine.
-    expose:
-      - "11434"
+    environment:
+      OLLAMA_NO_CLOUD: "1"
     volumes:
-      - ollama_models:/root/.ollama   # models persist across rebuilds
-    restart: unless-stopped
+      - models:/root/.ollama
     healthcheck:
-      test: ["CMD", "ollama", "list"]
-      interval: 10s
+      test: ["CMD","ollama","list"]
+      interval: 5s
       timeout: 5s
-      retries: 12   # allow ~2 min for first cold start
+      retries: 24
 
-  # ── RAG service — FastAPI over the retrieval pipeline ────────────────────
-  api:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: runtime
-    container_name: uniqna_api
+  init:
+    <<: *engine
+    environment:
+      <<: *engine-env
+      SERVICE: init
     depends_on:
       ollama:
         condition: service_healthy
-    expose:
-      - "8000"
-    env_file:
-      - .env
-    environment:
-      - SERVICE=api
-      # Talk to the ollama service, not localhost
-      - OLLAMA_HOST=http://ollama:11434
-      # Required — the service exits at startup if this is empty.
-      - API_SHARED_SECRET=${API_SHARED_SECRET:?set API_SHARED_SECRET in .env}
-    volumes:
-      - chroma_data:/app/data/chroma_db
-      - bm25_data:/app/data/bm25_index
-      - ./data/documents:/app/data/documents:ro
-    restart: unless-stopped
-    healthcheck:
-      # /health returns 503 until the index is loaded.
-      test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 60s
 
-  # ── Web — Next.js app (the only host-facing service) ─────────────────────
+  api:
+    <<: *engine
+    build: .
+    environment:
+      <<: *engine-env
+      SERVICE: api
+      API_SHARED_SECRET: ${API_SHARED_SECRET:?set API_SHARED_SECRET in .env}
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD","curl","-fsS","http://localhost:8000/health"]
+      interval: 10s
+      timeout: 8s
+      retries: 15
+      start_period: 45s
+
   web:
-    build:
-      context: ./web
-      dockerfile: Dockerfile
-    container_name: uniqna_web
+    build: ./web
     depends_on:
       api:
         condition: service_healthy
     ports:
-      - "3000:3000"
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
     environment:
-      - NODE_ENV=production
-      - RAG_API_URL=http://api:8000
-      - API_SHARED_SECRET=${API_SHARED_SECRET:?set API_SHARED_SECRET in .env}
-      - AUTH_SECRET=${AUTH_SECRET:?set AUTH_SECRET in .env}
-      # Set explicitly because trustHost is disabled in production.
-      - AUTH_URL=${AUTH_URL:-http://localhost:3000}
-      - DATABASE_URL=file:/data/app.db
-      # Number of reverse proxies in front of this app; 0 means don't trust XFF.
-      - TRUSTED_PROXY_DEPTH=${TRUSTED_PROXY_DEPTH:-0}
+      NODE_ENV: production
+      RAG_API_URL: http://api:8000
+      API_SHARED_SECRET: ${API_SHARED_SECRET:?set API_SHARED_SECRET in .env}
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
+      AUTH_URL: ${AUTH_URL:-http://localhost:3000}
+      DATABASE_URL: file:/data/app.db
+      TRUSTED_PROXY_DEPTH: "0"
     volumes:
       - web_data:/data
-    restart: unless-stopped
 
-  # ── Legacy Streamlit UI — opt in with `--profile streamlit` ──────────────
   streamlit:
+    <<: *engine
     profiles: ["streamlit"]
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: runtime
-    container_name: uniqna_streamlit
-    depends_on:
-      ollama:
-        condition: service_healthy
-    ports:
-      - "8501:8501"
-    env_file:
-      - .env
     environment:
-      - SERVICE=streamlit
-      - OLLAMA_HOST=http://ollama:11434
-    volumes:
-      - chroma_data:/app/data/chroma_db
-      - bm25_data:/app/data/bm25_index
-      - ./data/documents:/app/data/documents:ro
-    restart: unless-stopped
+      <<: *engine-env
+      SERVICE: streamlit
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8501:8501"
 
 volumes:
-  chroma_data:
-  bm25_data:
-  ollama_models:
+  models:
+  index:
   web_data:

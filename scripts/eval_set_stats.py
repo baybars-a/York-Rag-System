@@ -20,6 +20,7 @@ Usage:
     python -m scripts.eval_set_stats --sets data/eval/handwritten_questions.jsonl \
         data/eval/generated_questions.jsonl
 """
+
 from __future__ import annotations
 
 import argparse
@@ -69,10 +70,13 @@ def describe(path: str, sources: dict[str, str]) -> dict:
         if text:
             overlaps.append(lexical_overlap(r["question"], text))
 
+    from src.evaluation.identity import provenance
+
     questions = [r["question"].strip().lower() for r in rows]
     lo, hi = bootstrap_ci(overlaps) if overlaps else (0.0, 0.0)
     return {
         "path": os.path.basename(path),
+        "kind": sorted({provenance(r) for r in rows}),
         "n": len(rows),
         "documents_covered": len(docs),
         "questions_per_document": round(len(rows) / len(docs), 2) if docs else 0,
@@ -112,9 +116,9 @@ def main(paths: list[str], out_dir: str) -> None:
         )
 
     if len(stats) >= 2:
-        hand = next((s for s in stats if "handwritten" in s["path"]), None)
-        gen = next((s for s in stats if "generated" in s["path"]), None)
-        if hand and gen and hand["mean_overlap"] and gen["mean_overlap"]:
+        hand = next((s for s in stats if s["kind"] == ["manual"]), None)
+        gen = next((s for s in stats if s["kind"] == ["generated"]), None)
+        if hand and gen and hand["mean_overlap"] is not None and gen["mean_overlap"] is not None:
             delta = gen["mean_overlap"] - hand["mean_overlap"]
             hand_lo, hand_hi = hand["overlap_ci"]
             gen_lo, gen_hi = gen["overlap_ci"]
@@ -122,18 +126,10 @@ def main(paths: list[str], out_dir: str) -> None:
             lines += [
                 "",
                 f"**Generated vs hand-written overlap: {delta:+.3f}.** "
-                + (
-                    "The intervals are disjoint, so the generated questions do "
-                    "reuse source vocabulary more than the hand-written ones. "
-                    "Lexical-vs-dense conclusions should be checked against the "
-                    "hand-written subset before being believed."
-                    if disjoint
-                    else "The intervals overlap, so the generated set is not "
-                    "measurably more lexically biased than the hand-written one — "
-                    "the paraphrase instruction and the overlap filter in "
-                    "`generate_eval_set_v2.py` did their job, and BM25-vs-dense "
-                    "conclusions drawn from it are not obviously contaminated."
-                ),
+                + ("Lower" if delta < 0 else "Higher" if delta > 0 else "Equal")
+                + " generated mean. Intervals "
+                + ("are disjoint." if disjoint else "overlap.")
+                + " Composition differs. No causal inference.",
             ]
 
     md = "\n".join(lines)
@@ -155,6 +151,6 @@ if __name__ == "__main__":
             "data/eval/generated_questions.jsonl",
         ],
     )
-    p.add_argument("--out-dir", default="data/eval")
+    p.add_argument("--out-dir", default="runs/v2")
     args = p.parse_args()
     main(args.sets, args.out_dir)

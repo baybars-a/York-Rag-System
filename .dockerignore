@@ -21,3 +21,17 @@ __pycache__/
 docs/img/
 *.md
 !README.md
+
+data/index/
+runs/
+audit/
+remediation/
+film/
+Claude outputs/
+web/
+data/documents/
+
+.venv/
+venv/
+*.db*
+.env.*

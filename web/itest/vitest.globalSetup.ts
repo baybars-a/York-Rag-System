@@ -1,22 +1,17 @@
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";
+import type { TestProject } from "vitest/node";
 
-// Create a fresh schema in the throwaway test DB, then delete it on teardown.
-export default function setup() {
-  const env = { ...process.env, DATABASE_URL: "file:./test.db" };
-  // Start clean, then create the schema in the throwaway DB.
-  for (const f of ["test.db", "test.db-journal"]) {
-    try {
-      rmSync(f);
-    } catch {}
-  }
-  execSync("npx prisma db push", { env, stdio: "ignore" });
-
-  return () => {
-    for (const f of ["test.db", "test.db-journal"]) {
-      try {
-        rmSync(f);
-      } catch {}
-    }
-  };
+export default function setup(project: TestProject) {
+  const url = project.config.env.DATABASE_URL;
+  if (!url || !/^file:\.\/test-[0-9a-f-]+\.db$/.test(url))
+    throw Error("Disposable test database required");
+  execFileSync(process.execPath, ["scripts/database.mjs"], {
+    env: { ...process.env, DATABASE_URL: url },
+    stdio: "inherit",
+  });
+  process.once("exit", () => {
+    for (const suffix of ["", "-journal", "-wal", "-shm"])
+      rmSync(url.slice(5) + suffix, { force: true });
+  });
 }

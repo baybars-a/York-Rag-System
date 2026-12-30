@@ -1,0 +1,94 @@
+{
+  "fingerprint": "65d2c687b0c843a9db2fe73903f14deb0723ffa0c1b793d16fed3c744f64d75f",
+  "snapshot": "3121e93b42488f5459b12afd917d22d9488bc8c8d387b744362b2471f5522eab",
+  "20": {
+    "summary": {
+      "dense": {
+        "hit": 28,
+        "positive_refused": 0,
+        "negative_open": 33,
+        "hit_open": 28,
+        "miss_open": 8,
+        "gain_vs_hybrid": 4,
+        "loss_vs_hybrid": 4,
+        "paired_p": 1
+      },
+      "hybrid": {
+        "hit": 28,
+        "positive_refused": 11,
+        "negative_open": 14,
+        "hit_open": 20,
+        "miss_open": 5,
+        "gain_vs_hybrid": 0,
+        "loss_vs_hybrid": 0,
+        "paired_p": 1
+      },
+      "ce": {
+        "hit": 29,
+        "positive_refused": 18,
+        "negative_open": 12,
+        "hit_open": 16,
+        "miss_open": 2,
+        "gain_vs_hybrid": 2,
+        "loss_vs_hybrid": 1,
+        "paired_p": 1
+      },
+      "adaptive": {
+        "hit": 27,
+        "positive_refused": 10,
+        "negative_open": 16,
+        "hit_open": 20,
+        "miss_open": 6,
+        "gain_vs_hybrid": 0,
+        "loss_vs_hybrid": 1,
+        "paired_p": 1
+      }
+    },
+    "median_ms": 142.45
+  },
+  "40": {
+    "summary": {
+      "dense": {
+        "hit": 28,
+        "positive_refused": 0,
+        "negative_open": 33,
+        "hit_open": 28,
+        "miss_open": 8,
+        "gain_vs_hybrid": 4,
+        "loss_vs_hybrid": 4,
+        "paired_p": 1
+      },
+      "hybrid": {
+        "hit": 28,
+        "positive_refused": 9,
+        "negative_open": 15,
+        "hit_open": 21,
+        "miss_open": 6,
+        "gain_vs_hybrid": 0,
+        "loss_vs_hybrid": 0,
+        "paired_p": 1
+      },
+      "ce": {
+        "hit": 28,
+        "positive_refused": 18,
+        "negative_open": 12,
+        "hit_open": 15,
+        "miss_open": 3,
+        "gain_vs_hybrid": 2,
+        "loss_vs_hybrid": 2,
+        "paired_p": 1
+      },
+      "adaptive": {
+        "hit": 27,
+        "positive_refused": 9,
+        "negative_open": 16,
+        "hit_open": 20,
+        "miss_open": 7,
+        "gain_vs_hybrid": 0,
+        "loss_vs_hybrid": 1,
+        "paired_p": 1
+      }
+    },
+    "median_ms": 224.03
+  }
+}

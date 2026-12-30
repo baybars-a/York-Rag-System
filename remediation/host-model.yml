@@ -1,0 +1,10 @@
+# For a dedicated, already populated loopback Ollama on Docker Desktop.
+services:
+  init:
+    depends_on: !reset {}
+    environment:
+      OLLAMA_HOST: http://host.docker.internal:19756
+    entrypoint: ["/bin/sh","-ec","python -m scripts.require_model && exec python -m scripts.ingest"]
+  api:
+    environment:
+      OLLAMA_HOST: http://host.docker.internal:19756
